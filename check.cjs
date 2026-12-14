@@ -25,7 +25,7 @@ for(const b of templates.values()){
     const selected=ids.slice(0,+mode[0])
     if(+mode[2])selected.push(ids[3])
     const lines=selected.map((i,j)=>({i,v:rivenRange(b,i,mode,j>=+mode[0]).pair[0]}))
-    const plan={...b,slots:['own_riven',...b.slots.slice(1)],uid:require('node:crypto').randomUUID(),riven:{mode,pol:'madurai',lines}}
+    const plan={...b,slots:['own_riven',...b.slots.slice(1).map(k=>k==='own_riven'?'':k)],uid:require('node:crypto').randomUUID(),riven:{mode,pol:'madurai',lines}}
     assert.equal(sanitizePlan(plan).riven.lines.length,lines.length)
     assert.throws(()=>sanitizePlan({...plan,riven:{...plan.riven,lines:[lines[0],lines[0],...lines.slice(2)]}}))
     assert.throws(()=>sanitizePlan({...plan,riven:{...plan.riven,lines:[{i:lines[0].i,v:99999},...lines.slice(1)]}}))
@@ -33,11 +33,12 @@ for(const b of templates.values()){
   }
 }
 assert(!usable(templates.get('wisp_prime'),0,'own_riven'))
-for(const b of builds){validatePlan(b);if(b.baseline)continue;assert(b.special);if(!b.category||b.category===3)assert(b.support)}
+for(const b of builds){validatePlan(b);if(b.baseline)continue;if(!b.category){assert(b.special);assert(b.support)}else assert([1,2,3].includes(b.rank))}
 for(const [k,m] of Object.entries(modDB)){
  assert(m.desc&&items[k]&&(m.img||k==='own_riven'||fs.existsSync('assets/mod_'+k+'.webp')),k)
 }
-assert.equal(positions(builds[40]).filter(Boolean).reduce((sum,k)=>sum+costFor(k),0),60)
+for(const b of builds)for(const k of positions(b))if(k&&k!=='own_riven')assert(fs.existsSync('assets/mod_'+k+'.webp'),k)
+assert.equal(builds.slice(0,42).filter(b=>b.rank).length,23)
 assert.equal(bounds(splicePick('akarius')[0],2,'3+1').label,'+45.6% ~ +55.7%')
 assert.equal(bounds(splicePick('torid')[0],0,'2+1').label,'+120.3% ~ +147.0%')
 for(let i=32;i<50;i++)for(let t=0;t<5;t++)assert.equal(bounds(i,t,'2+1',true),null)
@@ -59,3 +60,12 @@ for(let t=0;t<5;t++)for(let i=0;i<stats.length;i++)
     if(b)assert(b.pair.every(Number.isFinite)&&b.pair[0]!==b.pair[1],b.label)
   }
 console.log('Checked',builds.length,'builds,',arsenal.filter(hasRiven).length,'equipment entries with custom Rivens,',rulerKeys.size,'board filters and',Object.keys(weapons).length,'Riven families')
+
+
+const {baseModes,noWikiArt}=vm.runInContext('({baseModes,noWikiArt})',ctx)
+assert.equal(baseModes.torid[1][1],29)
+assert.equal(noWikiArt.size,47)
+for(const [k,m] of Object.entries(modDB)){
+ if(m.p&&k!=='own_riven')assert.equal(fs.existsSync('assets/mod_'+k+'.webp'),!noWikiArt.has(k),k)
+}
+assert(!fs.readdirSync('assets').some(file=>file.startsWith('screen_')))

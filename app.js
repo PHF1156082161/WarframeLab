@@ -44,6 +44,29 @@ let timeout
 function toast(s){const target=$('#dialog').open?$('#dialog'):document.body;target.append($('#toast'));$('#toast').textContent=s;$('#toast').className='show';clearTimeout(timeout);timeout=setTimeout(()=>$('#toast').className='',2300)}
 function link(url,title){return `<a class="link" target="_blank" rel="noopener noreferrer" href="${esc(url)}">${title} ${icon('open',15)}</a>`}
 function go(to){if(location.hash==='#'+to)render();else location.hash=to}
+let marketReturn=null
+function openMarket(k){
+  const d=$('#dialog')
+  if(page!=='market'&&d.open&&(page==='builds'||page==='saved'||page==='riven')){
+    const id=crypto.randomUUID()
+    history.replaceState({...history.state,loadout:id},'')
+    marketReturn={id,owner:account,hash:location.hash,page,q,filter,limit,slot:activeSlot,index:current,shown,draft,section,mine,
+      y:scrollY,dy:d.scrollTop,full:!!d.querySelector('.layout.full'),main:[...$('#main').childNodes],dialog:[...d.childNodes]}
+  }
+  market=k;modRank='';go('market')
+}
+function restoreLoadout(){
+  const s=marketReturn
+  if(!s||s.hash!==location.hash||s.id!==history.state?.loadout||account!==s.owner)return false
+  marketReturn=null
+  q=s.q;filter=s.filter;limit=s.limit;section=s.section;mine=s.mine;activeSlot=s.slot;current=s.index;shown=s.shown;draft=s.draft
+  $('#main').replaceChildren(...s.main)
+  const d=$('#dialog')
+  d.replaceChildren(...s.dialog)
+  d.showModal()
+  window.scrollTo(0,s.y);d.scrollTop=s.dy
+  return true
+}
 function render(){
   $('#dialog').close()
   page=location.hash.slice(1)
@@ -51,6 +74,8 @@ function render(){
   if(!Object.hasOwn(pages,page))page='builds'
   $('#nav').innerHTML=Object.entries(pages).slice(0,3).map(([k,[name,i]])=>`<a href="#${k}" class="${page===k?'active':''}">${icon(i,19)}${name}</a>`).join('')
   $('#tools').innerHTML=`<button class="account" data-account>${esc(account||'登录 / 注册')}</button><a class="${page==='saved'?'active':''}" href="#saved" aria-label="我的收藏">${icon('star',19)}<span>我的收藏</span></a><i></i><button aria-label="使用说明" data-help>${icon('help',20)}</button>`
+  if(restoreLoadout())return
+  if(page!=='market')marketReturn=null
   q='';filter=-1;limit=12
   if(page==='market'||page==='riven')lookupPage()
   else library()
@@ -84,15 +109,19 @@ const badge=b=>`<span class="badge">${icon(icons[b.category],14)}${categories[b.
 const art=b=>`<div class="art"><div class="orbit"></div>${equipmentImage(b)}</div>`
 function results(){
   let arr=builds.map((b,i)=>({...b,i})).filter(b=>(page==='saved'?saved.has(b.i):!!b.uid===mine)&&(filter<0||filter===b.category)&&match(q,b.title,b.english,b.alias,b.theme,...b.tags,...positions(b).filter(Boolean).flatMap(s=>items[s].slice(0,2))))
+  if(page==='builds'&&!mine){
+    const seen=new Set()
+    arr=arr.filter(b=>!seen.has(b.id)&&seen.add(b.id))
+  }
   if(sort===1)arr.sort((a,b)=>a.title.localeCompare(b.title,'zh'))
   if(sort===2)arr.sort((a,b)=>a.category-b.category)
-  $('#count').textContent=arr.length+' 套配卡'
+  $('#count').textContent=arr.length+(page==='builds'&&!mine?' 件装备':' 套配卡')
   if(page==='builds'&&mine&&builds.length===guideCount){$('#results').innerHTML='<div class="empty"><h2>还没有个人配卡</h2><p>新建一套，或者从本站攻略复制后修改。方案保存在当前浏览器，可导出 JSON 分享。</p><button data-create class="primary">新建配卡</button><button class="link" data-library="0">浏览本站攻略</button></div>';return}
   const noFav=page==='saved'&&!saved.size;const alternatives=q&&!arr.length&&!noFav?weaponMatches(q).slice(0,4):[]
   $('#results').innerHTML=arr.length?`<div class="cards ${list?'rows':''}">${arr.slice(0,limit).map(b=>`<article class="card c${b.category}">
   <button class="detail" data-build="${b.i}" aria-label="查看 ${b.title} ${esc(b.theme)} 配卡"></button>
   ${art(b)}${badge(b)}${b.uid?'':starBtn(b.i)}
-  <div class="info"><h2>${b.title}</h2><div class="theme">${esc(b.theme)}${b.riven?' · 自定义紫卡':''}</div><div class="tags">${b.tags.map(t=>`<span>${t}</span>`).join('')}</div></div><span class="arrow">${icon('arrow',19)}</span></article>`).join('')}</div>
+  <div class="info"><h2>${b.title}</h2><div class="theme">${esc(b.theme)}${b.uid&&b.riven?' · 自定义紫卡':''}${!b.uid&&variants.get(b.id)>1?` · ${variants.get(b.id)} 套`:``}</div><div class="tags">${b.tags.map(t=>`<span>${t}</span>`).join('')}</div></div><span class="arrow">${icon('arrow',19)}</span></article>`).join('')}</div>
   ${arr.length>limit?`<button id="more" class="soft">加载更多配卡 ${icon('down',16)}</button>`:''}`:`<div class="empty">${icon(noFav?'star':'search',32)}<h2>${noFav?'还没有收藏的配卡':'没有匹配的配卡'}</h2>${noFav?'<a class="link" href="#builds">前往配卡库</a>':'<button class="link" id="reset">清空筛选</button>'}
   ${alternatives.map(k=>`<button data-weapon="${k}" class="soft">${esc(weapons[k][0])} · 紫卡分析</button>`).join('')}${q?link('https://overframe.gg/items/','浏览 Overframe 社区配卡'):''}</div>`
 }
@@ -107,6 +136,8 @@ const polarities={umbra:'Umbra · U',penjaga:'Penjaga · Y',universal:'通用',u
 const symbols={umbra:'U',penjaga:'Y',universal:'∞',unairu:'R',aura:'A',madurai:'ᐯ',naramon:'—',vazarin:'ᗡ',zenurik:'＝'}
 const compat={WARFRAME:'战甲',Rifle:'步枪',PRIMARY:'主要武器',Melee:'近战',Pistol:'手枪',Shotgun:'霰弹枪',AURA:'光环',Glaives:'战刃架势',Nikanas:'侍刃架势',Tonfas:'拐刃架势',Gunblade:'枪刃架势','Assault Rifle':'突击步枪','Thrown Melee':'投掷近战','Warframe Arcane':'战甲赋能','Primary Arcane':'主要武器赋能','Secondary Arcane':'次要武器赋能','Melee Arcane':'近战赋能'}
 const originals=builds.slice()
+const variants=new Map()
+for(const b of originals)variants.set(b.id,(variants.get(b.id)||0)+1)
 const equips=[...new Map(originals.map(b=>[b.id,b])).values()]
 let mine=false,draft=null,activeSlot=0
 const normalizePlan=(data,importing=false)=>sanitizePlan(importing?{...data,uid:crypto.randomUUID()}:data)
@@ -118,27 +149,25 @@ function commit(next){
   catch{alert('浏览器无法保存，请允许本地存储或导出方案。');return false}
 }
 function cardImage(s){
-  return modDB[s]?.img||'assets/mod_'+s+'.webp'
+  if(!modDB[s].p&&modDB[s].img&&!['primary_deadhead','secondary_irradiate','primary_compression','primary_crux','secondary_enervate'].includes(s))return modDB[s].img
+  return 'assets/mod_'+s+'.webp'
 }
 function modFace(s){
   if(s==='own_riven')return rivenFace(draft||shown||builds[current])
   if(!s)return '<p>此槽未安装卡片</p>'
   const m=modDB[s],[cn,en,rank]=items[s]
-  return `<div class="face"><img alt="${esc(cn)}" src="${cardImage(s)}"><div><small>${esc(compat[m.kind]||m.kind)} · ${rank} 级</small>
+  return `<div class="face">${noWikiArt.has(s)?`<small>维基暂无卡面</small>`:`<img alt="${esc(cn)}" src="${cardImage(s)}">`}<div><small>${esc(compat[m.kind]||m.kind)} · ${rank} 级</small>
     <h3>${esc(cn)}</h3><small>${esc(en)}</small><p>${esc(m.desc)}</p>
     ${m.p?`<div class="spec">${polarities[m.p]}　${m.cost<0?'提供容量':'消耗'} ${Math.abs(m.cost)} → 匹配 ${Math.abs(costFor(s))}</div>`:''}
     <div class="faceActions">${draft||m.unlisted?'':`<button data-item="${s}" class="link">市场查价 ${icon('market',16)}</button>`}${link('https://warframe.huijiwiki.com/wiki/'+encodeURIComponent(en.replaceAll(' ','_')),'中文维基')}</div>
   </div></div>`
 }
-const clips={hornet_strike:'hornet',primed_target_cracker:'cracker',galvanized_shot:'shot'}
-const shotSlots=['galvanized_crosshairs','pistol_acuity','primed_convulsion','pistol_pestilence','primed_heated_charge','primed_steady_hands']
 function socket(b,n){
   const s=positions(b)[n],m=modDB[s],caption=labelSlot(b,n)
   let content='＋'
   if(s==='own_riven'){content=`<span class="purple">${b.riven.mode} 紫卡</span><small>9 ${symbols[b.riven.pol]}</small>`}
   else if(m){
-    const crop=shotSlots.indexOf(s)
-    const img=clips[s]?`<img class="shortcard" src="assets/screen_${clips[s]}.webp" alt="">`:crop>=0?`<span class="snippet shot${crop}"><img src="assets/screen_example.webp" alt=""></span>`:`<img src="${cardImage(s)}" alt="">`
+    const img=noWikiArt.has(s)?``:`<img src="${cardImage(s)}" alt="">`
     content=`${img}<span class="modtitle">${esc(items[s][0])}</span>${m.p?`<small>${m.cost<0?'+':''}${Math.abs(costFor(s))} ${symbols[m.p]}</small>`:''}`
   }
   return `<button class="socket ${n===activeSlot?'picked':''}" data-slot="${n}" aria-label="${caption} ${s?esc(items[s][0]):'空槽'}"><span class="pos">${caption}</span>${content}</button>`
@@ -164,7 +193,7 @@ function detail(i){
   shown=null;draft=null;current=i;activeSlot=0
   const b=builds[i],other=originals.map((v,j)=>v.id===b.id?j:-1).filter(j=>j>=0)
   modal(`<div class="inset loadout">
-  <div class="eyebrow">${b.uid?'我的配卡 · '+esc(b.author):b.baseline?'通用参考':'本站攻略'}</div><h2>${esc(b.theme)}</h2>
+  <div class="eyebrow">${b.uid?'我的配卡 · '+esc(b.author):b.baseline?'通用参考':b.category?'WFSim · 榜单参考':'本站搭配 · WFSim 战甲面板'}</div><h2>${esc(b.theme)}</h2>
   ${!b.uid&&other.length>1?`<div class="switch">${other.map(j=>`<button class="${j===i?'on':''}" data-build="${j}">${esc(builds[j].theme)}</button>`).join('')}</div>`:''}
   ${board(b)}
   <div class="actions">${b.uid?'<button class="primary" data-publish>发布到社区</button>':''}${b.category&&b.category!==5?`<button class="soft" data-rank="${b.id}">WFSim 榜单前三</button>`:''}${sourceLink(b)}</div>
@@ -194,7 +223,7 @@ function editor(){
     if(!e.target.value)return
     if(positions(draft).some(Boolean)&&!confirm('更换装备会清空当前编辑中的卡槽，继续吗？')){e.target.value=draft.id;return}
     const updated=equips.find(b=>b.id===e.target.value)
-    draft={...updated,theme:$('#theme').value,author:$('#author').value,uid:draft.uid,note:$('#notes').value,slots:Array(8).fill(''),extra:[],support:'',special:''}
+    draft={...updated,riven:undefined,theme:$('#theme').value,author:$('#author').value,uid:draft.uid,note:$('#notes').value,slots:Array(8).fill(''),extra:[],support:'',special:''}
     activeSlot=0;editor()
   }
   $('#findmod').oninput=choices
@@ -204,7 +233,7 @@ function choices(){
   $('#rivenChoice').innerHTML=hasRiven(draft)&&activeSlot<8?'<button class="soft purple" data-custom>＋ 自选紫卡词条</button>':''
   $('#editing').textContent=labelSlot(draft,activeSlot)+' 槽'
   document.querySelectorAll('[data-swap]').forEach(el=>el.disabled=activeSlot>=8||activeSlot+(+el.dataset.swap)<0||activeSlot+(+el.dataset.swap)>7)
-  $('#pool').innerHTML=Object.keys(modDB).filter(k=>k!=='own_riven'&&usable(draft,activeSlot,k)&&match($('#findmod').value,items[k][0],items[k][1],modDB[k].desc)).map(k=>`<button data-install="${k}" title="${esc(modDB[k].desc)}"><img loading="lazy" src="${cardImage(k)}" alt="">${esc(items[k][0])}</button>`).join('')||'没有符合此槽位的卡片'
+  $('#pool').innerHTML=Object.keys(modDB).filter(k=>k!=='own_riven'&&usable(draft,activeSlot,k)&&match($('#findmod').value,items[k][0],items[k][1],modDB[k].desc)).map(k=>`<button data-install="${k}" title="${esc(modDB[k].desc)}">${noWikiArt.has(k)?``:`<img loading="lazy" src="${cardImage(k)}" alt="">`}${esc(items[k][0])}</button>`).join('')||'没有符合此槽位的卡片'
 }
 function changeDraft(value,swap){
   if(swap){
@@ -297,7 +326,7 @@ function rivenPanel(){
   const memoKey=weapon+'_'+mode
   const measurements=rivenInput.get(memoKey)||{}
 
-  const b=originals.find(b=>b.key===weapon)
+  const b=originals.find(b=>b.key===weapon&&hasRiven(b))
   let rows=[],rec=good.slice(0,+mode[0]-1)
   const [pick,pickNote]=splicePick(weapon,styleKey)
   const keys=[...new Set([pick,...rec,...(mode.endsWith('1')?[bad]:[]),...stats.keys()])]
@@ -316,6 +345,7 @@ function rivenPanel(){
   <div class="between controls"><div class="switch">${Object.keys(layouts).map(s=>`<button data-mode="${s}" class="${s===mode?'on':''}">${s}</button>`).join('')}</div>
   <span class="maxrank">满级紫卡 · 8 级</span></div>
   <div class="splice-note"><strong>推荐融合 · ${statName(pick,t)}　${bounds(pick,t,mode).label}</strong><div>${ingredients(pick,t,g).map(pair=>pair.map(j=>statName(j,t)).join(' ＋ ')).join('　或　')}</div><p>${pickNote} 若不融合，可改选普通词条「${statName(good[+mode[0]-1],t)}」。</p></div>
+  ${rollHelp(b,t,good,pick,bad)}
   <p>输入面板数字查看区间位置，百分比无需输入 %。负值请带负号。越接近 100%，正面越强或负面越轻。</p>
   <div class="scroll"><table><thead><tr><th>词条</th><th>正面范围</th>${mode.endsWith('1')?'<th>负面范围</th>':''}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
   <p>* 物理伤害词条受武器伤害构成限制。表内为类别范围，具体可洗词条以游戏为准。重击暴率与弓类射速的额外倍率不计入面板。初始连击显示理论值。</p>
@@ -334,7 +364,7 @@ function rivenPanel(){
 }
 async function marketPanel(){
   const version=++orderVersion,k=market,[title,en,max]=items[k]
-  $('#panel').innerHTML=`<section class="box"><div class="between"><div><small>${esc(en)}</small><h2>${esc(title)}</h2></div>${link('https://warframe.market/items/'+k,'前往 Warframe.market')}</div>
+  $('#panel').innerHTML=`<section class="box">${marketReturn?`<button class="soft backPlan" data-returnplan>← 返回配卡 · ${esc((marketReturn.shown||builds[marketReturn.index]).title)}</button>`:``}<div class="between"><div><small>${esc(en)}</small><h2>${esc(title)}</h2></div>${link('https://warframe.market/items/'+k,'前往 Warframe.market')}</div>
   <div class="between controls"><b>PC · 在线挂单</b>${max?`<label>等级 <select id="marketRank"><option value="">全部</option>${Array.from({length:max+1},(_,j)=>`<option value="${j}" ${String(j)===modRank?'selected':''}>${j} 级</option>`).join('')}</select></label>`:''}<button class="soft" data-refresh>刷新挂单</button></div><div id="orders"></div></section>`
   if(max)$('#marketRank').onchange=e=>{modRank=e.target.value;marketPanel()}
   const area=$('#orders')
@@ -366,7 +396,7 @@ document.addEventListener('click',e=>{
     el.textContent=full?'收起卡面':'展开全部卡面'
     for(const btn of document.querySelectorAll('[data-slot]')){
       const n=+btn.dataset.slot,b=draft||shown||builds[current],k=positions(b)[n]
-      if(!k||k==='own_riven'||!modDB[k].p)continue
+      if(!k||k==='own_riven'||!modDB[k].p||noWikiArt.has(k))continue
       if(full)btn.innerHTML='<span class="pos">'+labelSlot(b,n)+'</span><img alt="'+esc(items[k][0])+'" src="'+cardImage(k)+'"><small>'+Math.abs(costFor(k))+' '+symbols[modDB[k].p]+'</small>'
       else btn.outerHTML=socket(b,n)
     }
@@ -382,10 +412,10 @@ document.addEventListener('click',e=>{
   if('export'in a)exportPlan()
   if('delete'in a&&confirm('删除这套个人配卡？')){if(commit(builds.slice(guideCount).filter(b=>b.uid!==builds[current].uid)))showMine()}
   if('help'in a)modal(`<div class="inset"><h2>星际工坊</h2><p>国际服玩家工具 · 本地目录快照 2026-12-14</p>
-  <h3>配卡查询</h3><p>按 / 聚焦搜索，可输入英文、中文、常用别名或 MOD。内置 ${curatedCount} 套本站攻略，另有 ${guideCount-curatedCount} 套按类型生成的参考。共覆盖 ${arsenal.length} 个 WFSim 目录条目，点击卡槽查看满级属性和极性。容量按满级 60 基础容量、槽位极性全部匹配估算。个人方案仅保存在本浏览器，可导出或导入。星标保存在当前浏览器和访问地址。</p>
+  <h3>配卡查询</h3><p>按 / 聚焦搜索，可输入英文、中文、常用别名或 MOD。内置 23 套 WFSim 武器参考和 19 套基于 WFSim 战甲面板的本站搭配，另有 ${guideCount-curatedCount} 套按类型生成的参考。共覆盖 ${arsenal.length} 个 WFSim 目录条目，点击卡槽查看满级属性和极性。容量按满级 60 基础容量、槽位极性全部匹配估算。个人方案仅保存在本浏览器，可导出或导入。星标保存在当前浏览器和访问地址。</p>
   <h3>榜单与分享</h3><p>${link('https://wfsim.app/zh','WFSim')} 榜单按当前武器和筛选条件查询前三名，成功结果缓存一小时。社区条件由发布者标注。登录后可在「我的配卡」中发布，只有连接同一服务的用户能看到。实时功能请双击「启动工具.cmd」。</p>
   <h3>紫卡分析</h3><p>按武器系列查询 ${Object.keys(weapons).length} 种裂罅，Prime 等变体共用系列。编辑支持紫卡的武器时，点常规槽下的「自选紫卡词条」可填满级数值。推荐按流派或基础面板给出，范围参考 ${link('https://wiki.warframe.com/w/Riven_Mods','Warframe Wiki')}。国际服 U44.1 后普通词条按统一倍率 1.2 计算。</p>
-  <h3>数据与图片</h3><p>MOD 图片来自 ${link("https://warframe.huijiwiki.com/","灰机中文维基")}、游戏截图及 WFCD。部分图片可能反映旧版数据，中文属性按导出数据整理。装备图标及面板来自 ${link('https://github.com/WFCD/warframe-items','WFCD')}，游戏素材归 Digital Extremes 所有。物品和订单由 ${link('https://warframe.market','Warframe.market')} 提供。市场收录 ${marketKeys.length} 件物品，使用「启动工具.cmd」可在站内读取公开订单。无需登录。</p></div>`)
+  <h3>数据与图片</h3><p>MOD 图片来自 ${link("https://warframe.huijiwiki.com/","灰机中文维基")}，赋能图标来自 WFCD。部分图片可能反映旧版数据，中文属性按导出数据整理。装备图标及面板来自 ${link('https://github.com/WFCD/warframe-items','WFCD')}，游戏素材归 Digital Extremes 所有。物品和订单由 ${link('https://warframe.market','Warframe.market')} 提供。市场收录 ${marketKeys.length} 件物品，使用「启动工具.cmd」可在站内读取公开订单。无需登录。</p></div>`)
   if('close'in a)$('#dialog').close()
   if('hot'in a){filter=-1;if(mine&&page==='builds'){mine=false;library()}filters();searchFor(a.hot)}
   if('filter'in a||el.id==='reset'){filter=+(a.filter??-1);limit=12;if(el.id==='reset')searchFor('');filters()}
@@ -399,7 +429,8 @@ document.addEventListener('click',e=>{
     results();if($('#dialog').open)el.outerHTML=starBtn(i)
   }
   if('copy'in a){const b=builds[current];copy([b.title+' · '+b.theme,...positions(b).map((k,n)=>k?labelSlot(b,n)+' '+items[k][0]:'').filter(Boolean),b.riven?rivenText(b):'',b.note].join('\n'))}
-  if('item'in a){market=a.item;modRank='';go('market')}
+  if('item'in a)openMarket(a.item)
+  if('returnplan'in a)history.back()
   if('weapon'in a){weapon=a.weapon;styleKey='auto';go('riven')}
   if('mode'in a){mode=a.mode;rivenPanel()}
   if('refresh'in a)marketPanel()

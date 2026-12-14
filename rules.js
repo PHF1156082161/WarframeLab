@@ -111,6 +111,7 @@ function sanitizePlan(data){
   if(!data||!templates.has(data.id)||!Array.isArray(data.slots)||data.slots.length!==8||!Array.isArray(data.extra)||data.extra.length>2)throw Error('装备或槽位不支持')
   const doc={...templates.get(data.id),baseline:false,slots:data.slots.slice(),special:data.special||'',support:data.support||'',extra:data.extra.slice(),theme:String(data.theme||'自定义配卡').trim().slice(0,40),note:String(data.note||'').slice(0,1600),author:String(data.author||'本地玩家').slice(0,24),tags:['个人配卡'],uid:data.uid,version:1,rule:data.rule||defaultRule}
   if(!doc.theme||typeof doc.uid!=='string'||!/^[a-z0-9-]{36}$/.test(doc.uid)||positions(doc).some(s=>typeof s!=='string')||!rulerKeys.has(doc.rule))throw Error('方案字段无效')
+  delete doc.riven;delete doc.rank
   if(doc.slots.includes('own_riven'))doc.riven=checkRiven(doc,data.riven)
   validatePlan(doc)
   return doc

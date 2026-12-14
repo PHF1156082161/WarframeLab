@@ -6,17 +6,17 @@ Warframe build / riven / market companion for the global server. Zero-dependency
 
 [![Release](https://img.shields.io/github/v/release/PHF1156082161/WarframeLab)](https://github.com/PHF1156082161/WarframeLab/releases/latest)
 
-**直接下载**：[WarframeLab-v1.0.0.zip](https://github.com/PHF1156082161/WarframeLab/releases/latest/download/WarframeLab-v1.0.0.zip)（25 MB，解压后双击 `启动工具.cmd` 即可）
+**直接下载**：[WarframeLab-v1.0.0.zip](https://github.com/PHF1156082161/WarframeLab/releases/latest/download/WarframeLab-v1.0.0.zip)（旧版，解压后双击 `启动工具.cmd` 即可，不用懂代码）
 
 ![配卡库](assets/screenshot_builds.webp)
 
 ## 功能
 
-- **配卡攻略**：853 套方案按装备类别与基础面板生成的「通用参考」，覆盖 686 个武器、122 个战甲和 40 个同伴条目。支持中文、英文、别名与 MOD 名搜索（「花甲」「毒囊」「阿利乌」）。
+- **配卡攻略**：853 套方案，其中 23 套 WFSim 武器参考、19 套基于 WFSim 战甲面板的本站搭配、811 套按装备类别与基础面板生成的「通用参考」，覆盖 686 个武器、122 个战甲和 40 个同伴条目。同一装备的多套方案在详情中切换，查价后可返回原卡槽。支持中文、英文、别名与 MOD 名搜索（「花甲」「毒囊」「阿利乌」）。
 - **卡槽与容量**：八个常规槽按游戏顺序展示，战甲含光环、特殊功能槽与双赋能，武器含特殊功能与赋能，近战含架势；按基础 60 容量与槽位极性、光环/架势加成估算消耗。
-- **紫卡计算**：423 个武器系列、32 个普通词条与 18 个融合词条，支持 3+1 / 2+1 / 3+0 / 2+0 四种组合，给出理论数值区间；可在「我的配卡」中自选词条安装一张自定义紫卡。
+- **紫卡计算**：423 个武器系列、32 个普通词条与 18 个融合词条，支持 3+1 / 2+1 / 3+0 / 2+0 四种组合，给出理论数值区间、流派洗卡建议及 WM 挂单样本价差；可在「我的配卡」中自选词条安装一张自定义紫卡。
 - **交易市场**：3,990 件物品的挂单索引，显示最多五条在线买卖挂单，15 秒缓存，点击订单复制私聊文本。
-- **WFSim 榜单**：按 48 种条件组合查询武器 DPS 榜单前三，结果缓存一小时，可直接查看对应配卡。
+- **WFSim 榜单**：按 48 种条件组合查询武器榜单前三，结果缓存一小时，可直接查看对应配卡。
 - **社区配卡**：本地账号发布、筛选、排序与复制方案，数据仅保存在本机 `.private/community.json`。
 - **离线可用**：直接打开 `index.html` 即为离线版，配卡、紫卡与规则查询不依赖网络。
 

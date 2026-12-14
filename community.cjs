@@ -3,7 +3,7 @@ const path=require('node:path')
 const crypto=require('node:crypto')
 const vm=require('node:vm')
 const derive=require('node:util').promisify(crypto.scrypt)
-const {sanitizePlan,arsenal,rulerKeys}=vm.runInNewContext(['catalog','builds','riven','roster','rules'].map(n=>fs.readFileSync(path.join(__dirname,n+'.js'),'utf8')).join('\n')+'\n;({sanitizePlan,arsenal,rulerKeys})')
+const {sanitizePlan,weapons,arsenal,rulerKeys}=vm.runInNewContext(['catalog','builds','riven','roster','rules'].map(n=>fs.readFileSync(path.join(__dirname,n+'.js'),'utf8')).join('\n')+'\n;({sanitizePlan,weapons,arsenal,rulerKeys})')
 const dir=process.env.WF_DATA_DIR||path.join(__dirname,'.private')
 const file=path.join(dir,'community.json')
 let db=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{users:[],posts:[]}
@@ -86,5 +86,5 @@ async function community(req,res,send,origin){
   reply({})
  }catch(err){send(err.status||500,JSON.stringify({error:err.status?err.message:'读写失败，请检查服务存储'}),'application/json')}
 }
-module.exports={community,arsenal,rulerKeys,publicURL}
+module.exports={community,weapons,arsenal,rulerKeys,publicURL}
 

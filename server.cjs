@@ -6,7 +6,7 @@ const {execFile} = require('node:child_process')
 const curl = process.platform==='win32'?path.join(process.env.SystemRoot,'System32','curl.exe'):'curl'
 const types = {'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.webp':'image/webp'}
 let root = '127.0.0.1:16738'
-const {community,arsenal,rulerKeys,publicURL}=require('./community.cjs')
+const {community,weapons,arsenal,rulerKeys,publicURL}=require('./community.cjs')
 const boardCache=new Map()
 const pending=new Map()
 let lastBoard=0
@@ -62,10 +62,32 @@ const server = http.createServer(async (req,res)=>{
     fs.readFile(path.join(__dirname,route),(err,body)=>err?send(404,'Not found'):send(200,body,types[path.extname(route)]))
     return
   }
+  if(route.startsWith('/riven-prices/')){
+    let key
+    try{key=decodeURIComponent(route.slice(14))}catch{return send(400,'Invalid')}
+    if(!Object.hasOwn(weapons,key)||req.headers['sec-fetch-site']==='cross-site')return send(404,'Not found')
+    const now=Date.now(),cacheKey='prices/'+key
+    if(cache.get(cacheKey)?.until>now)return send(200,cache.get(cacheKey).body,'application/json')
+    if(now-lastRequest<500)return send(429,'Retry later')
+    lastRequest=now
+    try{
+      const url='https://api.warframe.market/v1/auctions/search?type=riven&buyout_policy=direct&sort_by=price_asc&weapon_url_name='+encodeURIComponent(key)
+      const {stdout}=await require('node:util').promisify(execFile)(curl,['-fsS','--compressed','--max-time','16','-H','Platform: pc',url],{windowsHide:true,timeout:18000,maxBuffer:2200000})
+      const rows=[]
+      for(const a of JSON.parse(stdout).payload.auctions.slice(0,100)){
+        if(a.closed||!a.visible||!a.is_direct_sell||a.platform!=='pc'||a.item?.weapon_url_name!==key||a.item.mod_rank!==8||!(a.buyout_price>0))continue
+        const attrs=a.item.attributes,n=attrs.filter(x=>x.positive).length
+        rows.push({mode:n+'+'+(attrs.length-n),price:a.buyout_price,tags:attrs.map(x=>(x.positive?'+':'-')+x.url_name)})
+      }
+      const body=JSON.stringify({rows,at:now})
+      cache.set(cacheKey,{body,at:now,until:now+300000})
+      return send(200,body,'application/json')
+    }catch{return send(502,'Market unavailable')}
+  }
   const m=route.match(/^\/orders\/([a-z0-9_]{1,120})(\?rank=\d{1,2})?$/)
   if(!m||req.headers['sec-fetch-site']==='cross-site')return send(404,'Not found')
   const now=Date.now()
-  for(const [key,value] of cache)if(now-value.at>15000)cache.delete(key)
+  for(const [key,value] of cache)if(now>(value.until??value.at+15000))cache.delete(key)
   if(cache.has(route))return send(200,cache.get(route).body,'application/json')
   if(now-lastRequest<400)return send(429,'Retry later')
   lastRequest=now
