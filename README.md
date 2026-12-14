@@ -66,4 +66,4 @@ node check.cjs           # 自检目录、卡槽、图标、紫卡区间与筛�
 
 ## 许可
 
-源代码以 [MIT](LICENSE) 许可发布。素材与第三方数据的授权情况见上节与 LICENSE 文件末尾的附加说明。
+源代码以 [MIT](LICENSE) 许可发布。卡面、图标与第三方数据的授权情况见 [NOTICE.md](NOTICE.md)。

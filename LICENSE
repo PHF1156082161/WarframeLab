@@ -19,12 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-The MIT license above applies to the source code of this project only.
-Game assets, card images, names and data (assets/*.webp, assets/logo.svg and
-the catalog data derived from third-party sources) remain the property of
-their respective rights holders, including Digital Extremes, the Warframe
-Wiki community, WFCD and warframe.market. They are included here for
-non-commercial fan-tool use and are not covered by the MIT license.
