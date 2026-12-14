@@ -4,6 +4,10 @@ Warframe 国际服的配卡、紫卡与交易市场本地查询工具。纯前�
 
 Warframe build / riven / market companion for the global server. Zero-dependency Node.js localhost tool, no build step.
 
+[![Release](https://img.shields.io/github/v/release/PHF1156082161/WarframeLab)](https://github.com/PHF1156082161/WarframeLab/releases/latest)
+
+**直接下载**：[WarframeLab-v1.0.0.zip](https://github.com/PHF1156082161/WarframeLab/releases/latest/download/WarframeLab-v1.0.0.zip)（25 MB，解压后双击 `启动工具.cmd` 即可，不用懂代码）
+
 ![配卡库](assets/screenshot_builds.webp)
 
 ## 功能
@@ -34,7 +38,7 @@ Warframe build / riven / market companion for the global server. Zero-dependency
 
 环境要求：Windows + Node.js 18 以上（在线查价使用系统自带的 `curl.exe`）。不需要安装任何第三方包。
 
-1. 下载仓库或解压发布包。
+1. 下载 [WarframeLab-v1.0.0.zip](https://github.com/PHF1156082161/WarframeLab/releases/latest/download/WarframeLab-v1.0.0.zip)，或克隆本仓库。
 2. 双击 `启动工具.cmd`，浏览器会自动打开 `http://127.0.0.1:16738/`。
 3. 端口被占用时会依次尝试到 `16747`，以启动窗口打印的地址为准。
 
