@@ -4,7 +4,7 @@ Warframe 国际服的配卡、紫卡与交易市场本地查询工具。纯前�
 
 Warframe build / riven / market companion for the global server. Zero-dependency Node.js localhost tool, no build step.
 
-![界面预览](assets/screen_example.webp)
+![配卡库](assets/screenshot_builds.webp)
 
 ## 功能
 
@@ -15,6 +15,20 @@ Warframe build / riven / market companion for the global server. Zero-dependency
 - **WFSim 榜单**：按 48 种条件组合查询武器 DPS 榜单前三，结果缓存一小时，可直接查看对应配卡。
 - **社区配卡**：本地账号发布、筛选、排序与复制方案，数据仅保存在本机 `.private/community.json`。
 - **离线可用**：直接打开 `index.html` 即为离线版，配卡、紫卡与规则查询不依赖网络。
+
+## 界面预览
+
+点选卡槽查看满级属性、容量与极性，右侧同步显示卡面与中英对照。
+
+![配卡详情](assets/screenshot_build.webp)
+
+交易市场按 PC 在线挂单展示，点订单直接复制英文私聊。
+
+![交易市场](assets/screenshot_market.webp)
+
+紫卡分析给出当前组合下的词条范围与融合推荐，可切换 3+1 / 2+1 / 3+0 / 2+0。
+
+![紫卡分析](assets/screenshot_riven.webp)
 
 ## 快速开始
 
