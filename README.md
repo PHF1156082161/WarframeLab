@@ -6,7 +6,7 @@ Warframe build / riven / market companion for the global server. Zero-dependency
 
 [![Release](https://img.shields.io/github/v/release/PHF1156082161/WarframeLab)](https://github.com/PHF1156082161/WarframeLab/releases/latest)
 
-**直接下载**：[WarframeLab-v1.1.zip](https://github.com/PHF1156082161/WarframeLab/releases/latest/download/WarframeLab-v1.1.zip)（105 MB，解压后双击 `启动工具.cmd` 即可，不用懂代码）
+**直接下载**：[WarframeLab-v1.1.zip](https://github.com/PHF1156082161/WarframeLab/releases/latest/download/WarframeLab-v1.1.zip)（105 MB，解压后双击 `启动工具.cmd` 即可）
 
 ![配卡库](assets/screenshot_builds.webp)
 
