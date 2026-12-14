@@ -6,7 +6,7 @@ Warframe build / riven / market companion for the global server. Zero-dependency
 
 [![Release](https://img.shields.io/github/v/release/PHF1156082161/WarframeLab)](https://github.com/PHF1156082161/WarframeLab/releases/latest)
 
-**直接下载**：[WarframeLab-v1.0.0.zip](https://github.com/PHF1156082161/WarframeLab/releases/latest/download/WarframeLab-v1.0.0.zip)（旧版，解压后双击 `启动工具.cmd` 即可，不用懂代码）
+**直接下载**：[WarframeLab-v1.1.zip](https://github.com/PHF1156082161/WarframeLab/releases/latest/download/WarframeLab-v1.1.zip)（105 MB，解压后双击 `启动工具.cmd` 即可，不用懂代码）
 
 ![配卡库](assets/screenshot_builds.webp)
 
@@ -81,6 +81,8 @@ node check.cjs           # 自检目录、卡槽、图标、紫卡区间与筛�
 ## 说明与免责
 
 本项目是非官方玩家工具，与 Digital Extremes 无关联。游戏名称、卡面、图标及相关数据的权利归 Digital Extremes 等原权利人所有，仓库内素材仅用于非商业的粉丝工具展示，不在 MIT 许可范围内。攻略中的「通用参考」只作起步建议，未经逐套实战验证，具体以游戏内为准。
+
+关于配卡的参考性需要说明：当前配卡在战甲方面由于数据不足，不具备参考性，后续会慢慢手动更新；武器配卡来源 WFSim，基本为极限配卡，可自行调整下位替代。
 
 ## 许可
 
