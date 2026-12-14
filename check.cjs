@@ -1,0 +1,61 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const vm = require('node:vm')
+const ctx = vm.createContext({})
+for(const name of ['catalog','builds','riven','roster','rules'])vm.runInContext(fs.readFileSync(name+'.js','utf8'),ctx)
+const {items,weapons,builds,bounds,stats,advice,layouts,validatePlan,modDB,splicePick,positions,costFor}=vm.runInContext('({items,weapons,builds,bounds,stats,advice,layouts,validatePlan,modDB,splicePick,positions,costFor})',ctx)
+for(const b of builds){
+  if(!b.baseline)assert(fs.existsSync('assets/'+b.id+'.webp'),b.id)
+  assert.equal(b.slots.length,8)
+  assert.equal(new Set(b.slots).size,8)
+  for(const k of [...b.slots,...b.extra])assert(items[k],k)
+  if(!b.baseline&&b.category)assert(weapons[b.key])
+}
+const {arsenal,templates,rulerKeys,defaultRule,hasRiven,sanitizePlan,rivenRange,usable}=vm.runInContext('({arsenal,templates,rulerKeys,defaultRule,hasRiven,sanitizePlan,rivenRange,usable})',ctx)
+assert.equal(arsenal.length,848)
+assert.equal(templates.size,arsenal.length)
+assert.equal(arsenal.filter(e=>e.category&&e.category!==5).length,686)
+assert.equal(rulerKeys.size,48)
+assert.equal(rulerKeys.get(defaultRule),'标准群体 · 1000 级 Icebind · 50% 瞄准弱点 · 标准条件')
+assert.equal(stats.length,50)
+for(const b of templates.values()){
+  if(!hasRiven(b))continue
+  const ids=[splicePick(b.key,'auto')[0],...advice(b.key).good.slice(0,2),advice(b.key).bad]
+  for(const mode of Object.keys(layouts)){
+    const selected=ids.slice(0,+mode[0])
+    if(+mode[2])selected.push(ids[3])
+    const lines=selected.map((i,j)=>({i,v:rivenRange(b,i,mode,j>=+mode[0]).pair[0]}))
+    const plan={...b,slots:['own_riven',...b.slots.slice(1)],uid:require('node:crypto').randomUUID(),riven:{mode,pol:'madurai',lines}}
+    assert.equal(sanitizePlan(plan).riven.lines.length,lines.length)
+    assert.throws(()=>sanitizePlan({...plan,riven:{...plan.riven,lines:[lines[0],lines[0],...lines.slice(2)]}}))
+    assert.throws(()=>sanitizePlan({...plan,riven:{...plan.riven,lines:[{i:lines[0].i,v:99999},...lines.slice(1)]}}))
+    assert(!usable(b,9,'own_riven'))
+  }
+}
+assert(!usable(templates.get('wisp_prime'),0,'own_riven'))
+for(const b of builds){validatePlan(b);if(b.baseline)continue;assert(b.special);if(!b.category||b.category===3)assert(b.support)}
+for(const [k,m] of Object.entries(modDB)){
+ assert(m.desc&&items[k]&&(m.img||k==='own_riven'||fs.existsSync('assets/mod_'+k+'.webp')),k)
+}
+assert.equal(positions(builds[40]).filter(Boolean).reduce((sum,k)=>sum+costFor(k),0),60)
+assert.equal(bounds(splicePick('akarius')[0],2,'3+1').label,'+45.6% ~ +55.7%')
+assert.equal(bounds(splicePick('torid')[0],0,'2+1').label,'+120.3% ~ +147.0%')
+for(let i=32;i<50;i++)for(let t=0;t<5;t++)assert.equal(bounds(i,t,'2+1',true),null)
+assert.equal(bounds(0,0,'3+1').label,'+151.9% ~ +185.6%')
+assert.equal(bounds(2,0,'2+1').label,'+120.3% ~ +147.0%')
+assert.equal(bounds(2,0,'2+1',true).label,'-48.1% ~ -58.8%')
+assert.equal(bounds(16,0,'3+1',true).label,'+72.9% ~ +89.1%')
+assert.equal(bounds(7,0,'2+1',true),null)
+assert.equal(bounds(2,4,'2+1'),null)
+assert.equal(bounds(0,0,'3+0',true),null)
+for(const [key,[,,type]] of Object.entries(weapons)){
+  const {good,bad}=advice(key)
+  for(const i of good)assert(bounds(i,type,'3+1'),key)
+  assert(bounds(bad,type,'3+1',true),key)
+}
+for(let t=0;t<5;t++)for(let i=0;i<stats.length;i++)
+  for(const mode of Object.keys(layouts))for(const n of [true,false]){
+    const b=bounds(i,t,mode,n)
+    if(b)assert(b.pair.every(Number.isFinite)&&b.pair[0]!==b.pair[1],b.label)
+  }
+console.log('Checked',builds.length,'builds,',arsenal.filter(hasRiven).length,'equipment entries with custom Rivens,',rulerKeys.size,'board filters and',Object.keys(weapons).length,'Riven families')

@@ -1,0 +1,128 @@
+// Local community service and read-only gateways for public game data.
+const http = require('node:http')
+const fs = require('node:fs')
+const path = require('node:path')
+const {execFile} = require('node:child_process')
+const curl = process.platform==='win32'?path.join(process.env.SystemRoot,'System32','curl.exe'):'curl'
+const types = {'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.webp':'image/webp'}
+let root = '127.0.0.1:16738'
+const {community,arsenal,rulerKeys,publicURL}=require('./community.cjs')
+const boardCache=new Map()
+const pending=new Map()
+let lastBoard=0
+const fetchBoard=async(weapon,ruler)=>{
+  const key=weapon+'/'+ruler
+  const cached=boardCache.get(key)
+  if(cached&&Date.now()-cached.at<3600000)return cached
+  if(pending.has(key))return pending.get(key)
+  if(Date.now()-lastBoard<800||pending.size>=3)throw Error('busy')
+  lastBoard=Date.now()
+  const job=(async()=>{
+    for(const host of ['wfsim.app','cn.wfsim.app']){
+      try{
+        const url='https://'+host+'/api/board/pages?weapon='+weapon+'&ruler='+ruler
+        const {stdout}=await require('node:util').promisify(execFile)(curl,['-sS','--compressed','--max-time','11','--max-filesize','1048576','-w','\n%{http_code}',url],{timeout:12500,windowsHide:true,maxBuffer:1100000})
+        const status=stdout.trimEnd().slice(-3)
+        if(status==='429')throw Error('busy')
+        const json=JSON.parse(stdout.trimEnd().slice(0,-3))
+        if(status==='404'&&json.ok===false&&/not found|no published|unavailable/i.test(json.error||''))return {at:Date.now(),weapon,ruler,rows:[]}
+        if(status!=='200'||!json.ok||json.weapon!==weapon||json.ruler!==ruler||!Array.isArray(json.rows))continue
+        const rows=json.rows.filter(r=>r.benchmark===ruler&&Number.isFinite(r.score)&&Array.isArray(r.mods)).slice(0,3)
+        const data={at:Date.now(),weapon,ruler,rows,revision:json.revision}
+        if(boardCache.size>=100)boardCache.delete(boardCache.keys().next().value)
+        boardCache.set(key,data)
+        return data
+      }catch(e){if(e.message==='busy')throw e}
+    }
+    throw Error('unavailable')
+  })()
+  pending.set(key,job)
+  try{return await job}finally{pending.delete(key)}
+}
+
+const cache = new Map()
+let lastRequest = 0
+const server = http.createServer(async (req,res)=>{
+  const send=(status,body,type='text/plain')=>{
+    res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; img-src 'self' https://huiji-public.huijistatic.com https://cdn.jsdelivr.net; frame-ancestors 'none'; base-uri 'none'"})
+    res.end(body)
+  }
+  if(req.headers.host!=='127.0.0.1:'+req.socket.localPort&&(!publicURL||req.headers.host!==new URL(publicURL).host))return send(403,'Forbidden')
+  if(req.headers.origin&&req.headers.origin!==(publicURL||'http://127.0.0.1:'+req.socket.localPort))return send(403,'Forbidden')
+  if(req.url.startsWith('/community/'))return community(req,res,send,'http://127.0.0.1:'+req.socket.localPort)
+  if(req.method!=='GET')return send(405,'Method not allowed')
+  if(req.url==='/version')return send(200,fingerprint)
+  const board=req.url.match(/^\/wfboard\/([a-z0-9_]+)\/([a-z0-9_]+)$/)
+  if(board){
+    if(req.headers['sec-fetch-site']==='cross-site'||!rulerKeys.has(board[2])||!arsenal.some(x=>x.sim===board[1]&&x.category&&x.category!==5))return send(404,'No board')
+    try{return send(200,JSON.stringify(await fetchBoard(board[1],board[2])),'application/json')}catch(e){return send(e.message==='busy'?429:502,'Unavailable')}
+  }
+  const route=req.url==='/'?'/index.html':req.url
+  if(/^\/(index\.html|style\.css|(?:app|catalog|builds|riven|rules|roster|social)\.js|assets\/[a-z0-9_]+\.(?:webp|svg))$/.test(route)){
+    fs.readFile(path.join(__dirname,route),(err,body)=>err?send(404,'Not found'):send(200,body,types[path.extname(route)]))
+    return
+  }
+  const m=route.match(/^\/orders\/([a-z0-9_]{1,120})(\?rank=\d{1,2})?$/)
+  if(!m||req.headers['sec-fetch-site']==='cross-site')return send(404,'Not found')
+  const now=Date.now()
+  for(const [key,value] of cache)if(now-value.at>15000)cache.delete(key)
+  if(cache.has(route))return send(200,cache.get(route).body,'application/json')
+  if(now-lastRequest<400)return send(429,'Retry later')
+  lastRequest=now
+  execFile(curl,['-fsS','--max-time','12','-A','TennoLabLocal/1.0','-H','Platform: pc','https://api.warframe.market/v2/orders/item/'+m[1]+'/top'+(m[2]||'')],{windowsHide:true,timeout:14000},(err,result)=>{
+    try{
+      if(err)throw err
+      const {data}=JSON.parse(result)
+      if(!Array.isArray(data.sell)||!Array.isArray(data.buy))throw Error()
+      const at=Date.now(), body=JSON.stringify({data,at})
+      cache.set(route,{at,body})
+      send(200,body,'application/json')
+    }catch{send(502,'Market unavailable')}
+  })
+})
+// Probe a running copy before opening it. An unrelated listener must never receive a browser launch.
+const crypto=require('node:crypto')
+const hash=b=>crypto.createHash('sha256').update(b).digest('hex')
+const fingerprint=hash(Buffer.concat(['server.cjs','community.cjs','rules.js','app.js','social.js','roster.js','riven.js','catalog.js','builds.js','index.html','style.css'].map(f=>fs.readFileSync(path.join(__dirname,f)))))
+function sameApp(port){
+  return new Promise(resolve=>{
+    const req=http.get({hostname:'127.0.0.1',port,path:'/version',timeout:1400},res=>{
+      let body='',length=0
+      res.setEncoding('utf8')
+      res.on('data',part=>{length+=part.length;if(length>150000)req.destroy();else body+=part})
+      res.on('end',()=>resolve(res.statusCode===200&&body===fingerprint))
+      res.on('close',()=>resolve(false))
+      res.on('error',()=>resolve(false))
+    })
+    req.on('timeout',()=>req.destroy())
+    req.on('error',()=>resolve(false))
+    const deadline=setTimeout(()=>{req.destroy();resolve(false)},2000)
+    deadline.unref()
+    req.on('close',()=>clearTimeout(deadline))
+  })
+}
+function ready(reused){
+  const url='http://'+root+'/'
+  console.log((reused?'Already running: ':'Warframe Lab: ')+url)
+  if(!reused)console.log('Keep this window open. Ctrl+C to stop.')
+  if(process.argv.includes('--open')){
+    execFile(path.join(process.env.SystemRoot,'System32','cmd.exe'),['/d','/c','start',url],{windowsHide:true},err=>{
+      if(err){console.error('Open this address in your browser: '+url);process.exitCode=1}
+    })
+  }
+}
+function start(port){
+  if(port>16747){console.error('No free local port in 16738-16747.');process.exitCode=1;return}
+  root='127.0.0.1:'+port
+  server.once('error',async err=>{
+    if(!['EADDRINUSE','EACCES'].includes(err.code)){console.error(err);process.exitCode=1;return}
+    if(await sameApp(port))ready(true)
+    else start(port+1)
+  })
+  server.listen(port,'127.0.0.1')
+}
+if(require.main===module){
+  server.once('listening',()=>ready(false))
+  start(16738)
+}
+module.exports=server

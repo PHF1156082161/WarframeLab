@@ -1,0 +1,15 @@
+# 运行时数据（社区账号与帖子、本地缓存）
+.private/
+*.local.json
+
+# 日志与临时文件
+*.log
+*.tmp
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# 依赖与编辑器
+node_modules/
+.vscode/
+.idea/

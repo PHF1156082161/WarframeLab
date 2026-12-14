@@ -1,0 +1,69 @@
+# 星际工坊 · WarframeLab
+
+Warframe 国际服的配卡、紫卡与交易市场本地查询工具。纯前端 + 一个零依赖的 Node.js 本地服务，双击即可使用。
+
+Warframe build / riven / market companion for the global server. Zero-dependency Node.js localhost tool, no build step.
+
+![界面预览](assets/screen_example.webp)
+
+## 功能
+
+- **配卡攻略**：853 套方案，其中 42 套整理攻略、811 套按装备类别与基础面板生成的「通用参考」，覆盖 686 个武器、122 个战甲和 40 个同伴条目。支持中文、英文、别名与 MOD 名搜索（「花甲」「毒囊」「阿利乌」）。
+- **卡槽与容量**：八个常规槽按游戏顺序展示，战甲含光环、特殊功能槽与双赋能，武器含特殊功能与赋能，近战含架势；按基础 60 容量与槽位极性、光环/架势加成估算消耗。
+- **紫卡计算**：423 个武器系列、32 个普通词条与 18 个融合词条，支持 3+1 / 2+1 / 3+0 / 2+0 四种组合，给出理论数值区间；可在「我的配卡」中自选词条安装一张自定义紫卡。
+- **交易市场**：3,990 件物品的挂单索引，显示最多五条在线买卖挂单，15 秒缓存，点击订单复制私聊文本。
+- **WFSim 榜单**：按 48 种条件组合查询武器 DPS 榜单前三，结果缓存一小时，可直接查看对应配卡。
+- **社区配卡**：本地账号发布、筛选、排序与复制方案，数据仅保存在本机 `.private/community.json`。
+- **离线可用**：直接打开 `index.html` 即为离线版，配卡、紫卡与规则查询不依赖网络。
+
+## 快速开始
+
+环境要求：Windows + Node.js 18 以上（在线查价使用系统自带的 `curl.exe`）。不需要安装任何第三方包。
+
+1. 下载仓库或解压发布包。
+2. 双击 `启动工具.cmd`，浏览器会自动打开 `http://127.0.0.1:16738/`。
+3. 端口被占用时会依次尝试到 `16747`，以启动窗口打印的地址为准。
+
+也可以手动启动：
+
+```bash
+node server.cjs --open   # 启动并打开浏览器
+node server.cjs          # 仅启动服务
+node check.cjs           # 自检目录、卡槽、图标、紫卡区间与筛选组合
+```
+
+不启动服务、直接双击 `index.html` 时进入离线版，市场与 WFSim 查询会自动降级。
+
+## 目录结构
+
+| 路径 | 说明 |
+| --- | --- |
+| `index.html` / `style.css` | 单页入口与样式 |
+| `app.js` | 界面渲染、配卡编辑、市场与交互逻辑 |
+| `catalog.js` | 装备、MOD、赋能与物品目录 |
+| `builds.js` | 853 套配卡方案与生成规则入口 |
+| `riven.js` / `rules.js` | 紫卡区间计算与配卡校验规则 |
+| `roster.js` | 装备条目、面板与关联数据 |
+| `social.js` | 社区配卡前端逻辑 |
+| `server.cjs` / `community.cjs` | 本地 HTTP 服务与社区数据存储 |
+| `check.cjs` | 无依赖自检脚本 |
+| `assets/` | 卡面、装备插图与界面截图 |
+| `使用说明.md` | 完整使用说明（配卡、紫卡、市场、社区、部署细节） |
+
+## 数据来源
+
+- 装备与 MOD 数据：[WFCD/warframe-items](https://github.com/WFCD/warframe-items)
+- 挂单数据：[warframe.market 公开订单接口](https://docs.warframe.market/docs/api/orders/)
+- 卡面图片：[灰机 Warframe 中文维基](https://warframe.huijiwiki.com/)
+- 装备目录与译名参考：[WFSim](https://wfsim.app/zh)
+- 融合与紫卡规则：U44.1 官方更新说明、[Riven Mods](https://wiki.warframe.com/w/Riven_Mods)
+
+数据快照为 2026-12-14，不自动更新。
+
+## 说明与免责
+
+本项目是非官方玩家工具，与 Digital Extremes 无关联。游戏名称、卡面、图标及相关数据的权利归 Digital Extremes 等原权利人所有，仓库内素材仅用于非商业的粉丝工具展示，不在 MIT 许可范围内。攻略中的「通用参考」只作起步建议，未经逐套实战验证，具体以游戏内为准。
+
+## 许可
+
+源代码以 [MIT](LICENSE) 许可发布。素材与第三方数据的授权情况见上节与 LICENSE 文件末尾的附加说明。
