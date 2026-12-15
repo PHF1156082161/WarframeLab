@@ -8,8 +8,8 @@ Warframe build / riven / market companion for the global server. Zero-dependency
 
 **v1.3 · Windows 桌面版**
 
-- `WarframeLab-v1.3-full.zip` 内置卡图和中文 OCR 引擎。
-- `WarframeLab-v1.3-lite.zip` 不带本地卡图和 OCR 引擎，按需联网加载。
+- [WarframeLab-v1.3-full.zip](https://github.com/PHF1156082161/WarframeLab/releases/download/v1.3/WarframeLab-v1.3-full.zip) 内置卡图和中文 OCR 引擎。
+- [WarframeLab-v1.3-lite.zip](https://github.com/PHF1156082161/WarframeLab/releases/download/v1.3/WarframeLab-v1.3-lite.zip) 不带本地卡图和 OCR 引擎，按需联网加载。
 
 解压后双击 `启动工具.vbs`，默认浏览器自动打开，后台服务不显示命令行窗口。建议联网使用。
 
