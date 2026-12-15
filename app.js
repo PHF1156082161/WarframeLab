@@ -152,11 +152,26 @@ function cardImage(s){
   if(!modDB[s].p&&modDB[s].img&&!['primary_deadhead','secondary_irradiate','primary_compression','primary_crux','secondary_enervate'].includes(s))return modDB[s].img
   return 'assets/mod_'+s+'.webp'
 }
+/* 精简版（没有 assets 卡面）时自动回落到维基原图；完整版本地文件正常加载，不会触发 */
+function cardFallback(s){
+  const src=cardImage(s)
+  if(/^https?:/i.test(src))return ''
+  const url=(typeof MODIMG!=='undefined'&&MODIMG[s])||''
+  return url?` data-fb="${url}"`:''
+}
+addEventListener('error',event=>{
+  const img=event.target
+  if(img&&img.tagName==='IMG'&&img.dataset&&img.dataset.fb&&img.src!==img.dataset.fb){
+    const url=img.dataset.fb
+    delete img.dataset.fb
+    img.src=url
+  }
+},true)
 function modFace(s){
   if(s==='own_riven')return rivenFace(draft||shown||builds[current])
   if(!s)return '<p>此槽未安装卡片</p>'
   const m=modDB[s],[cn,en,rank]=items[s]
-  return `<div class="face">${noWikiArt.has(s)?`<small>维基暂无卡面</small>`:`<img alt="${esc(cn)}" src="${cardImage(s)}">`}<div><small>${esc(compat[m.kind]||m.kind)} · ${rank} 级</small>
+  return `<div class="face">${noWikiArt.has(s)?`<small>维基暂无卡面</small>`:`<img alt="${esc(cn)}" src="${cardImage(s)}"${cardFallback(s)}>`}<div><small>${esc(compat[m.kind]||m.kind)} · ${rank} 级</small>
     <h3>${esc(cn)}</h3><small>${esc(en)}</small><p>${esc(m.desc)}</p>
     ${m.p?`<div class="spec">${polarities[m.p]}　${m.cost<0?'提供容量':'消耗'} ${Math.abs(m.cost)} → 匹配 ${Math.abs(costFor(s))}</div>`:''}
     <div class="faceActions">${draft||m.unlisted?'':`<button data-item="${s}" class="link">市场查价 ${icon('market',16)}</button>`}${link('https://warframe.huijiwiki.com/wiki/'+encodeURIComponent(en.replaceAll(' ','_')),'中文维基')}</div>
@@ -167,7 +182,7 @@ function socket(b,n){
   let content='＋'
   if(s==='own_riven'){content=`<span class="purple">${b.riven.mode} 紫卡</span><small>9 ${symbols[b.riven.pol]}</small>`}
   else if(m){
-    const img=noWikiArt.has(s)?``:`<img src="${cardImage(s)}" alt="">`
+    const img=noWikiArt.has(s)?``:`<img src="${cardImage(s)}" alt=""${cardFallback(s)}>`
     content=`${img}<span class="modtitle">${esc(items[s][0])}</span>${m.p?`<small>${m.cost<0?'+':''}${Math.abs(costFor(s))} ${symbols[m.p]}</small>`:''}`
   }
   return `<button class="socket ${n===activeSlot?'picked':''}" data-slot="${n}" aria-label="${caption} ${s?esc(items[s][0]):'空槽'}"><span class="pos">${caption}</span>${content}</button>`
@@ -233,7 +248,7 @@ function choices(){
   $('#rivenChoice').innerHTML=hasRiven(draft)&&activeSlot<8?'<button class="soft purple" data-custom>＋ 自选紫卡词条</button>':''
   $('#editing').textContent=labelSlot(draft,activeSlot)+' 槽'
   document.querySelectorAll('[data-swap]').forEach(el=>el.disabled=activeSlot>=8||activeSlot+(+el.dataset.swap)<0||activeSlot+(+el.dataset.swap)>7)
-  $('#pool').innerHTML=Object.keys(modDB).filter(k=>k!=='own_riven'&&usable(draft,activeSlot,k)&&match($('#findmod').value,items[k][0],items[k][1],modDB[k].desc)).map(k=>`<button data-install="${k}" title="${esc(modDB[k].desc)}">${noWikiArt.has(k)?``:`<img loading="lazy" src="${cardImage(k)}" alt="">`}${esc(items[k][0])}</button>`).join('')||'没有符合此槽位的卡片'
+  $('#pool').innerHTML=Object.keys(modDB).filter(k=>k!=='own_riven'&&usable(draft,activeSlot,k)&&match($('#findmod').value,items[k][0],items[k][1],modDB[k].desc)).map(k=>`<button data-install="${k}" title="${esc(modDB[k].desc)}">${noWikiArt.has(k)?``:`<img loading="lazy" src="${cardImage(k)}" alt=""${cardFallback(k)}>`}${esc(items[k][0])}</button>`).join('')||'没有符合此槽位的卡片'
 }
 function changeDraft(value,swap){
   if(swap){
@@ -397,7 +412,7 @@ document.addEventListener('click',e=>{
     for(const btn of document.querySelectorAll('[data-slot]')){
       const n=+btn.dataset.slot,b=draft||shown||builds[current],k=positions(b)[n]
       if(!k||k==='own_riven'||!modDB[k].p||noWikiArt.has(k))continue
-      if(full)btn.innerHTML='<span class="pos">'+labelSlot(b,n)+'</span><img alt="'+esc(items[k][0])+'" src="'+cardImage(k)+'"><small>'+Math.abs(costFor(k))+' '+symbols[modDB[k].p]+'</small>'
+      if(full)btn.innerHTML='<span class="pos">'+labelSlot(b,n)+'</span><img alt="'+esc(items[k][0])+'" src="'+cardImage(k)+'"'+cardFallback(k)+'><small>'+Math.abs(costFor(k))+' '+symbols[modDB[k].p]+'</small>'
       else btn.outerHTML=socket(b,n)
     }
   }

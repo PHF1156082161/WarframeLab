@@ -1,11 +1,12 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
+const HAS_ART=fs.existsSync('assets')&&fs.readdirSync('assets').some(f=>f.startsWith('mod_'))
 const ctx = vm.createContext({})
 for(const name of ['catalog','builds','riven','roster','rules'])vm.runInContext(fs.readFileSync(name+'.js','utf8'),ctx)
 const {items,weapons,builds,bounds,stats,advice,layouts,validatePlan,modDB,splicePick,positions,costFor}=vm.runInContext('({items,weapons,builds,bounds,stats,advice,layouts,validatePlan,modDB,splicePick,positions,costFor})',ctx)
 for(const b of builds){
-  if(!b.baseline)assert(fs.existsSync('assets/'+b.id+'.webp'),b.id)
+  if(HAS_ART&&!b.baseline)assert(fs.existsSync('assets/'+b.id+'.webp'),b.id)
   assert.equal(b.slots.length,8)
   assert.equal(new Set(b.slots).size,8)
   for(const k of [...b.slots,...b.extra])assert(items[k],k)
@@ -35,9 +36,9 @@ for(const b of templates.values()){
 assert(!usable(templates.get('wisp_prime'),0,'own_riven'))
 for(const b of builds){validatePlan(b);if(b.baseline)continue;if(!b.category){assert(b.special);assert(b.support)}else assert([1,2,3].includes(b.rank))}
 for(const [k,m] of Object.entries(modDB)){
- assert(m.desc&&items[k]&&(m.img||k==='own_riven'||fs.existsSync('assets/mod_'+k+'.webp')),k)
+ assert(m.desc&&items[k]&&(m.img||!HAS_ART||k==='own_riven'||fs.existsSync('assets/mod_'+k+'.webp')),k)
 }
-for(const b of builds)for(const k of positions(b))if(k&&k!=='own_riven')assert(fs.existsSync('assets/mod_'+k+'.webp'),k)
+if(HAS_ART)for(const b of builds)for(const k of positions(b))if(k&&k!=='own_riven')assert(fs.existsSync('assets/mod_'+k+'.webp'),k)
 assert.equal(builds.slice(0,42).filter(b=>b.rank).length,23)
 assert.equal(bounds(splicePick('akarius')[0],2,'3+1').label,'+45.6% ~ +55.7%')
 assert.equal(bounds(splicePick('torid')[0],0,'2+1').label,'+120.3% ~ +147.0%')
@@ -66,6 +67,7 @@ const {baseModes,noWikiArt}=vm.runInContext('({baseModes,noWikiArt})',ctx)
 assert.equal(baseModes.torid[1][1],29)
 assert.equal(noWikiArt.size,47)
 for(const [k,m] of Object.entries(modDB)){
- if(m.p&&k!=='own_riven')assert.equal(fs.existsSync('assets/mod_'+k+'.webp'),!noWikiArt.has(k),k)
+ if(HAS_ART&&m.p&&k!=='own_riven')assert.equal(fs.existsSync('assets/mod_'+k+'.webp'),!noWikiArt.has(k),k)
 }
-assert(!fs.readdirSync('assets').some(file=>file.startsWith('screen_')))
+assert(!HAS_ART||!fs.readdirSync('assets').some(file=>file.startsWith('screen_')))
+console.log(HAS_ART?'本地卡图：完整版':'本地卡图：无（轻量版，卡面联网）')

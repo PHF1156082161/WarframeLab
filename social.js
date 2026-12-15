@@ -7,12 +7,14 @@ function librarybar(){
 function wireImport(){$('#import').onchange=e=>{importPlan(e.target.files[0]);e.target.value=''}}
 function equipmentImage(b){
   const p=equipIndex.get(b.id)?.picture
-  const src=localArt.has(b.id)?'assets/'+b.id+'.webp':p?'https://cdn.jsdelivr.net/gh/WFCD/warframe-items@master/data/img/'+encodeURIComponent(p):''
-  return src?`<img src="${esc(src)}" loading="lazy" referrerpolicy="no-referrer" alt="" data-equipment="${b.category}">`:icon(icons[b.category],70)
+  const cdn=p?'https://cdn.jsdelivr.net/gh/WFCD/warframe-items@master/data/img/'+encodeURIComponent(p):''
+  const src=localArt.has(b.id)?'assets/'+b.id+'.webp':cdn
+  return src?`<img src="${esc(src)}" loading="lazy" referrerpolicy="no-referrer" alt="" data-equipment="${b.category}"${cdn&&localArt.has(b.id)?` data-cdn="${esc(cdn)}"`:''}>`:icon(icons[b.category],70)
 }
 document.addEventListener('error',e=>{
   const img=e.target
   if(img.tagName!=='IMG')return
+  if(img.dataset.cdn){img.src=img.dataset.cdn;delete img.dataset.cdn;return}
   if(img.hasAttribute('data-equipment'))img.outerHTML=icon(icons[+img.dataset.equipment],70)
   else if(img.closest('.face,#zoom,.socket,#pool'))img.replaceWith(document.createTextNode(img.alt||''))
 },true)

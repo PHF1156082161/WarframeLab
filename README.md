@@ -6,9 +6,14 @@ Warframe build / riven / market companion for the global server. Zero-dependency
 
 [![Release](https://img.shields.io/github/v/release/PHF1156082161/WarframeLab)](https://github.com/PHF1156082161/WarframeLab/releases/latest)
 
-**直接下载**：[WarframeLab-v1.1.zip](https://github.com/PHF1156082161/WarframeLab/releases/latest/download/WarframeLab-v1.1.zip)（105 MB，解压后双击 `启动工具.vbs` 即可）
+**直接下载**（两个版本，按需选择，功能完全一致）：
 
-当前版本：**v1.2（豆包版）**，本版起启动服务不再需要挂着命令行窗口。
+- [WarframeLab-v1.2-full.zip](https://github.com/PHF1156082161/WarframeLab/releases/latest/download/WarframeLab-v1.2-full.zip)：完整版，约 105 MB，内置 1,362 张 MOD 卡面，断网也能看卡图。
+- [WarframeLab-v1.2-lite.zip](https://github.com/PHF1156082161/WarframeLab/releases/latest/download/WarframeLab-v1.2-lite.zip)：轻量版，约 0.4 MB，不带本地卡图，卡面自动从维基联网加载（首次浏览需联网）。
+
+解压后双击 `启动工具.vbs` 即可。
+
+当前版本：**v1.2（豆包版）**。本版起启动服务不再需要挂着命令行窗口；MOD 与赋能说明已全部改为中文，数值与卡面上印的一致。
 
 ![配卡库](assets/screenshot_builds.webp)
 
@@ -67,9 +72,10 @@ node check.cjs           # 自检目录、卡槽、图标、紫卡区间与筛�
 | `riven.js` / `rules.js` | 紫卡区间计算与配卡校验规则 |
 | `roster.js` | 装备条目、面板与关联数据 |
 | `social.js` | 社区配卡前端逻辑 |
+| `zh.js` | MOD / 赋能的中文说明与卡面联网地址（由 `tools/zh-build.cjs` 生成） |
 | `server.cjs` / `community.cjs` | 本地 HTTP 服务与社区数据存储 |
 | `check.cjs` | 无依赖自检脚本 |
-| `assets/` | 卡面、装备插图与界面截图 |
+| `assets/` | 卡面、装备插图与界面截图（轻量版不打包 `mod_*.webp`，卡面走联网） |
 | `使用说明.md` | 完整使用说明（配卡、紫卡、市场、社区、部署细节） |
 
 ## 数据来源
