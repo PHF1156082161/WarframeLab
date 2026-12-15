@@ -29,7 +29,7 @@ let page,filter=-1,q='',sort=0,list=false,limit=12,current,weapon='torid',mode='
 const marketKeys=Object.keys(items).filter(k=>!modDB[k]?.unlisted)
 let section='guides',account='',isShared=false,shown=null
 let saved=new Set(),styleKey='auto'
-const rivenInput=new Map()
+const rivenInput=new Map(),fusionPick=new Map()
 function weaponMatches(term){
   const direct=term.replace(/prime|(?<=[\u4e00-\u9fff])p$/ig,'').trim()
   const base=direct.replace(/^(?:kuva|tenet|coda|prisma|赤毒|信条|终幕|棱晶)\s*[·_-]?\s*/i,'').replace(/(?:vandal|wraith|亡魂|破坏者)$/i,'').trim()
@@ -174,7 +174,7 @@ function modFace(s){
   return `<div class="face">${noWikiArt.has(s)?`<small>维基暂无卡面</small>`:`<img alt="${esc(cn)}" src="${cardImage(s)}"${cardFallback(s)}>`}<div><small>${esc(compat[m.kind]||m.kind)} · ${rank} 级</small>
     <h3>${esc(cn)}</h3><small>${esc(en)}</small><p>${esc(m.desc)}</p>
     ${m.p?`<div class="spec">${polarities[m.p]}　${m.cost<0?'提供容量':'消耗'} ${Math.abs(m.cost)} → 匹配 ${Math.abs(costFor(s))}</div>`:''}
-    <div class="faceActions">${draft||m.unlisted?'':`<button data-item="${s}" class="link">市场查价 ${icon('market',16)}</button>`}${link('https://warframe.huijiwiki.com/wiki/'+encodeURIComponent(en.replaceAll(' ','_')),'中文维基')}</div>
+    <div class="faceActions">${draft||m.unlisted?'':`<button data-item="${s}" class="link">市场查价 ${icon('market',16)}</button>`}${link('https://warframe.huijiwiki.com/wiki/'+encodeURIComponent(en.replaceAll(' ','_')),'中文维基')}${link('https://wiki.warframe.com/w/'+encodeURIComponent(en.replaceAll(' ','_')),'英文维基')}</div>
   </div></div>`
 }
 function socket(b,n){
@@ -324,6 +324,12 @@ function lookupPage(){
   if(r)rivenPanel();else marketPanel()
 }
 function statName(i,t){return t===4&&i===4?'攻击速度':stats[i][0]}
+function ammoBox(t){
+  const b=bounds(32,t,mode),top=b&&b.pair?b.pair[1]:0
+  return `<div class="ammoCalc"><div class="between"><b>弹药效率 · 等效发数</b><small>${b?b.label:''}</small></div>
+  <p>弹药效率是「每发子弹有 X% 概率不消耗」，等效倍率 = 1 ÷ (1 − X%)。想把数值顶满要用 2 正 1 负：2+1 的单词条倍率最高，3+1 会被摊薄，表内区间已按组合区分。</p>
+  <div class="ammoIn"><label>弹药效率 %<input id="ammoEff" type="number" step="0.1" value="${top?+top.toFixed(1):''}"></label><label>弹匣容量<input id="ammoMag" type="number" step="any" placeholder="装完冰风暴等 MOD 后的面板弹匣"></label><output id="ammoOut"></output></div></div>`
+}
 function rivenPanel(){
   const [name,en,t,g]=weapons[weapon]
   const profiles=t===4?{
@@ -344,8 +350,13 @@ function rivenPanel(){
 
   const b=originals.find(b=>b.key===weapon&&hasRiven(b))
   let rows=[],rec=good.slice(0,+mode[0]-1)
-  const [pick,pickNote]=splicePick(weapon,styleKey)
-  const keys=[...new Set([pick,...rec,...(mode.endsWith('1')?[bad]:[]),...stats.keys()])]
+  const fuseOpts=spliceOptions(weapon,styleKey)
+  const [pickDefault,pickDefaultNote]=splicePick(weapon,styleKey)
+  const stored=fusionPick.get(weapon)
+  const pick=fuseOpts.some(o=>o.id===stored)?stored:pickDefault
+  const pickNote=(pick===pickDefault?pickDefaultNote:(fuseOpts.find(o=>o.id===pick)||{}).note)||''
+  const order=(typeof routesFor==='function'?routesFor(weapon,t,good,pick)[0][1]:[]).filter(i=>i<spliceStart||i===pick)
+  const keys=[...new Set([...order,pick,...rec,...(mode.endsWith('1')?[bad]:[]),...stats.keys()])]
   for(const i of keys){
     if(g==='sentinel'&&[13,16,17].includes(i))continue
     const fused=i>=spliceStart
@@ -357,16 +368,27 @@ function rivenPanel(){
     rows.push(`<tr><th>${statName(i,t)}${fused?'<b class="fusion">融合</b>':rec.includes(i)?'<b>优先</b>':i===bad&&neg?'<b class="minus">可负</b>':''}${fused?'<small class="recipe">'+recipes.join('<br>或 ')+'</small>':''}</th>${cell(pos,0)}${mode.endsWith('1')?cell(neg,1):''}</tr>`)
   }
   $('#panel').innerHTML=`<section class="box rbox"><div class="between"><div><small>${types[t]} · ${esc(en)} ${g==='sentinel'?' · 同伴':''}</small><h2>${esc(name)} <span>裂罅 MOD</span></h2></div><div class="rbox-tools"><button class="soft" data-ocr>上传截图识别</button>${link('https://warframe.market/auctions/search?sort_by=price_asc&type=riven&weapon_url_name='+weapon,'查看紫卡挂单')}</div></div>
-  <div class="recs">${b?equipmentImage(b):''}<div><div class="pills"><select id="profile" aria-label="推荐流派">${Object.keys({auto:1,...profiles}).map(k=>`<option value="${k}" ${k===styleKey?'selected':''}>${({auto:'默认推荐',crit:'暴击流',status:'触发流',light:'轻击流',heavy:'重击流'})[k]}</option>`).join('')}</select><strong class="fusion">+ ${statName(pick,t)} · 融合</strong>${rec.map(i=>' <strong>+ '+statName(i,t)+'</strong>').join('')}${mode.endsWith('1')?`<strong class="minus">− ${statName(bad,t)}</strong>`:''}</div><p>${note}${!b&&!custom?'（通用建议）':''}</p></div></div>
+  <div class="recs">${b?equipmentImage(b):''}<div><div class="pills"><select id="profile" aria-label="推荐流派">${Object.keys({auto:1,...profiles}).map(k=>`<option value="${k}" ${k===styleKey?'selected':''}>${({auto:'默认推荐',crit:'暴击流',status:'触发流',light:'轻击流',heavy:'重击流'})[k]}</option>`).join('')}</select><label class="fusepick">融合 <select id="fusion" aria-label="融合词条">${fuseOpts.map(o=>`<option value="${o.id}" ${o.id===pick?'selected':''}>${statName(o.id,t)}</option>`).join('')}</select></label>${rec.map(i=>' <strong>+ '+statName(i,t)+'</strong>').join('')}${mode.endsWith('1')?`<strong class="minus">− ${statName(bad,t)}</strong>`:''}</div><p>${note}${!b&&!custom?'（通用建议）':''}</p></div></div>
   <div class="between controls"><div class="switch">${Object.keys(layouts).map(s=>`<button data-mode="${s}" class="${s===mode?'on':''}">${s}</button>`).join('')}</div>
   <span class="maxrank">满级紫卡 · 8 级</span></div>
-  <div class="splice-note"><strong>推荐融合 · ${statName(pick,t)}　${bounds(pick,t,mode).label}</strong><div>${ingredients(pick,t,g).map(pair=>pair.map(j=>statName(j,t)).join(' ＋ ')).join('　或　')}</div><p>${pickNote} 若不融合，可改选普通词条「${statName(good[+mode[0]-1],t)}」。</p></div>
+  <div class="splice-note"><strong>推荐融合 · ${statName(pick,t)}　${bounds(pick,t,mode).label}</strong><div>${ingredients(pick,t,g).map(pair=>pair.map(j=>statName(j,t)).join(' ＋ ')).join('　或　')}</div><p>${pickNote} 其他可选融合：${fuseOpts.filter(o=>o.id!==pick).map(o=>statName(o.id,t)).join('、')}。若不融合，可改选普通词条「${statName(good[+mode[0]-1],t)}」。</p></div>
+  ${pick===32?ammoBox(t):''}
   ${rollHelp(b,t,good,pick,bad)}
   <p>输入面板数字查看区间位置，百分比无需输入 %。负值请带负号。越接近 100%，正面越强或负面越轻。</p>
   <div class="scroll"><table><thead><tr><th>词条</th><th>正面范围</th>${mode.endsWith('1')?'<th>负面范围</th>':''}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
   <p>* 物理伤害词条受武器伤害构成限制。表内为类别范围，具体可洗词条以游戏为准。重击暴率与弓类射速的额外倍率不计入面板。初始连击显示理论值。</p>
   <details><summary>计算说明</summary><p>满级基值 × 1.2 × 组合系数 × 0.9 至 1.1。当前正面系数 ${layouts[mode][0]}，负面系数 ${layouts[mode][1]}。派系伤害另加 1 后显示为倍率。后坐力为反向词条。按显示区间线性计算位置，非市场估价。融合需在同一张紫卡上凑齐一组原料，消耗两个词条，得到一个正面融合词条和一个随机词条。表内给出理论区间，不预测本次融合的具体结果。${link('https://wiki.warframe.com/w/Riven_Mods','查看基值表')}</p></details></section>`
   $('#profile').onchange=e=>{styleKey=e.target.value;rivenPanel()}
+  $('#fusion').onchange=e=>{fusionPick.set(weapon,+e.target.value);rivenPanel()}
+  const ammoCalc=()=>{
+    const eff=$('#ammoEff'),mag=$('#ammoMag'),out=$('#ammoOut')
+    if(!eff||!out)return
+    const e=Math.min(98,Math.max(0,eff.valueAsNumber||0))/100,mult=1/(1-e)
+    const m=mag?mag.valueAsNumber:NaN
+    out.textContent=`等效 ×${mult.toFixed(2)}`+(m>0?` · 弹匣 ${m} 发 ≈ ${Math.round(m*mult)} 发`:'')
+  }
+  for(const id of ['#ammoEff','#ammoMag'])if($(id))$(id).oninput=ammoCalc
+  ammoCalc()
   $('#panel').oninput=e=>{
     const el=e.target
     if(!el.dataset.measure)return
@@ -431,7 +453,7 @@ document.addEventListener('click',e=>{
   <h3>配卡查询</h3><p>按 / 聚焦搜索，可输入英文、中文、常用别名或 MOD。内置 23 套 WFSim 武器参考和 19 套基于 WFSim 战甲面板的本站搭配，另有 ${guideCount-curatedCount} 套按类型生成的参考。共覆盖 ${arsenal.length} 个 WFSim 目录条目，点击卡槽查看满级属性和极性。容量按满级 60 基础容量、槽位极性全部匹配估算。个人方案仅保存在本浏览器，可导出或导入。星标保存在当前浏览器和访问地址。</p>
   <h3>榜单与分享</h3><p>${link('https://wfsim.app/zh','WFSim')} 榜单按当前武器和筛选条件查询前三名，成功结果缓存一小时。社区条件由发布者标注。登录后可在「我的配卡」中发布，只有连接同一服务的用户能看到。实时功能请双击「启动工具.cmd」。</p>
   <h3>紫卡分析</h3><p>按武器系列查询 ${Object.keys(weapons).length} 种裂罅，Prime 等变体共用系列。编辑支持紫卡的武器时，点常规槽下的「自选紫卡词条」可填满级数值。推荐按流派或基础面板给出，范围参考 ${link('https://wiki.warframe.com/w/Riven_Mods','Warframe Wiki')}。国际服 U44.1 后普通词条按统一倍率 1.2 计算。</p>
-  <h3>数据与图片</h3><p>MOD 图片来自 ${link("https://warframe.huijiwiki.com/","灰机中文维基")}，赋能图标来自 WFCD。部分图片可能反映旧版数据，中文属性按导出数据整理。装备图标及面板来自 ${link('https://github.com/WFCD/warframe-items','WFCD')}，游戏素材归 Digital Extremes 所有。物品和订单由 ${link('https://warframe.market','Warframe.market')} 提供。市场收录 ${marketKeys.length} 件物品，使用「启动工具.cmd」可在站内读取公开订单。无需登录。</p></div>`)
+  <h3>数据与图片</h3><p>MOD 图片来自 ${link("https://warframe.huijiwiki.com/","灰机中文维基")}，词条核对可查 ${link('https://wiki.warframe.com/','英文维基')}，赋能图标来自 WFCD。部分图片可能反映旧版数据，中文属性按导出数据整理。装备图标及面板来自 ${link('https://github.com/WFCD/warframe-items','WFCD')}，游戏素材归 Digital Extremes 所有。物品和订单由 ${link('https://warframe.market','Warframe.market')} 提供。市场收录 ${marketKeys.length} 件物品，使用「启动工具.cmd」可在站内读取公开订单。无需登录。</p></div>`)
   if('close'in a)$('#dialog').close()
   if('hot'in a){filter=-1;if(mine&&page==='builds'){mine=false;library()}filters();searchFor(a.hot)}
   if('filter'in a||el.id==='reset'){filter=+(a.filter??-1);limit=12;if(el.id==='reset')searchFor('');filters()}

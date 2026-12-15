@@ -86,12 +86,43 @@ for(const [name,bases,,unit='%'] of splices)stats.push([name,bases,unit,'p'])
 function ingredients(i,type,group){
   return splices[i-spliceStart][2].filter(pair=>pair.every(k=>stats[k][1][type]&&!(group==='sentinel'&&[13,16,17].includes(k))))
 }
+const elementNote={
+ 33:'病毒：冰冻＋毒素。直伤路线通用，配合切割或处决叠层，单体收益最高。',
+ 42:'毒气：毒素＋火焰。触发流的群体持续伤害，霰弹枪与范围武器叠层更快。',
+ 43:'腐蚀：毒素＋电击。剥甲打 Grineer 厚甲单位，长线任务更稳。',
+ 44:'辐射：火焰＋电击。针对高血量单体与 Corpus 精英，附带混乱控制。',
+ 45:'爆炸：火焰＋冰冻。仲裁与清群路线常用，靠多重与范围攻击叠爆炸伤害。',
+ 46:'磁力：冰冻＋电击。专打 Corpus 护盾与罩子。'
+}
+const spliceWhy={
+ 45:'霰弹枪的仲裁与清群路线多用爆炸，配合多重与范围叠爆炸伤害。打单体直伤可换病毒，纯触发流可换毒气。',
+ 42:'当前面板更偏触发，毒气的群体持续伤害更划算。需要剥甲打厚甲时改腐蚀。',
+ 43:'面板偏触发且目标常有厚甲，先用腐蚀剥甲。清群可改毒气或爆炸。',
+ 33:'面板偏直伤或暴击，病毒配合切割、处决叠层收益最高。打厚甲可改腐蚀。',
+ 38:'重击流以重击伤害为第一优先，融合比补通用元素收益更高。',
+ 35:'经常命中弱点时，弱点伤害的收益高于通用复合元素。',
+ 34:'只负责铺异常时，异常状态伤害更贴合这把武器的定位。',
+ 44:'目标多为高血量单体或 Corpus 精英时，辐射兼顾伤害与控制。',
+ 46:'主要在 Corpus 任务里打罩子与护盾时选磁力。'
+}
+function spliceOptions(key,style){
+  const [,,t,g,cc,sc]=weapons[key]
+  let list
+  if(t===4)list=style==='heavy'?[38,33,43,34]:[33,43,34,42]
+  else if(t===1)list=[45,42,33,34]
+  else if(style==='status'||(style==='auto'&&sc>=25&&sc>cc))list=[42,43,33,34]
+  else if(cc>=20&&cc>=sc)list=[33,43,42]
+  else list=[33,45,43]
+  if(t!==4&&cc>=25&&style!=='status')list=[...list.slice(0,2),35,...list.slice(2)]
+  if(key==='akarius')list=[32,...list]
+  const notes={32:'弹药效率：弹匣容量＋装填速度，或后坐力＋弹药上限。按每发子弹有概率不消耗计算，等于把弹匣放大，2 正 1 负时单条数值最高。',38:'重击流：重击效率＋额外连击几率，直接提高重击爆发。',35:'弱点流：基伤＋变焦或基伤＋多重，命中弱点时收益更高。',34:'持续伤害：基伤＋触发几率，适合只负责铺异常的配置。'}
+  return [...new Set(list)].map(id=>({id,note:notes[id]||elementNote[id]||''}))
+}
 function splicePick(key,style){
-  const [,,type]=weapons[key]
-  if(key==='akarius')return [32,'优先融合弹药效率，减少连续射击的弹药消耗，再补多重射击或暴击伤害。']
-  if(key==='torid')return [33,'灵化清群优先融合病毒伤害，给其他元素留出卡位。已有稳定外部病毒来源时也可选异常状态伤害。']
-  if(style==='heavy'||(style==='auto'&&['redeemer','stropha','corufell','harmony'].includes(key)))return [38,'重击流可将重击效率与额外连击几率融合成重击伤害。']
-  if(style==='status'||['ocucor','epitaph','ignis','glaive','xoris','cerata'].includes(key))return [34,'持续伤害路线可融合异常状态伤害。只为其他武器铺异常时，更适合考虑病毒或腐蚀。']
-  if(type!==4&&['rubico','vectis','dual_toxocyst','lex','knell','harrow'].includes(key))return [35,'经常命中弱点时优先考虑弱点伤害。融合消耗多重射击时，记得重新检查其余词条。']
-  return [33,'需要独立病毒元素时可考虑融合，已有队友或同伴提供病毒时可换成其他复合元素。']
+  const [,,t,g,cc,sc]=weapons[key]
+  if(key==='akarius')return [32,'阿利乌双枪以连射清场为主，融合弹药效率换取续航。想要最高弹药效率就选 2 正 1 负：2+1 的单词条数值最高，3+1 会被摊薄，下面可以算等效发数。']
+  if(key==='torid'&&style!=='status')return [33,'托里德灵化清群通常需要独立病毒，融合可给其他元素留出卡位；外部已有稳定病毒来源时可改选异常状态伤害。']
+  if(style==='heavy'||(style==='auto'&&['redeemer','stropha','corufell','harmony'].includes(key)))return [38,spliceWhy[38]]
+  const opts=spliceOptions(key,style),id=opts[0].id
+  return [id,spliceWhy[id]||'按当前武器类型与面板给出的通用建议，可按实际配卡切换融合词条。']
 }

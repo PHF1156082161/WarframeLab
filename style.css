@@ -108,6 +108,14 @@ small{font-size:12px;color:var(--muted);font-weight:400}h3 small{margin-left:8px
 .recs img{width:125px;max-height:95px;object-fit:contain}.pills{gap:8px;flex-wrap:wrap}
 .pills strong,th b{padding:5px 11px;background:#1a383a;color:var(--accent);border-radius:5px;font-size:13px;font-weight:500}
 .minus{background:#422634!important;color:#ff9eac!important}
+.fusepick{gap:5px;padding:4px 10px;background:#2d2140;color:#d9b6ff;border-radius:5px;font-size:13px}
+.fusepick select{background:#241a33;color:#ecdcff;border:1px solid #4a3663;border-radius:4px;padding:2px 4px;font-size:13px}
+.ammoCalc{margin:16px 0;padding:14px 16px;background:#16222c;border:1px solid #2c4256;border-radius:10px}
+.ammoCalc p{margin:6px 0 10px;color:#9fb4c8;font-size:13px}
+.ammoIn{gap:14px;flex-wrap:wrap;font-size:13px;color:#bcd0e2}
+.ammoIn label{gap:6px;display:inline-flex;align-items:center}
+.ammoIn input{background:#0b121b;border:1px solid #364453;color:#fff;border-radius:5px;padding:5px 8px;width:96px}
+.ammoIn output{color:#84e9d9;font-weight:500}
 .recs p{margin-bottom:0}.controls{margin-top:22px}.controls select{margin-left:8px}
 .scroll{overflow:auto;margin:18px 0}table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap}
 td,th{padding:11px 12px;border-bottom:1px solid var(--line);font-weight:400}
