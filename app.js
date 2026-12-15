@@ -491,7 +491,8 @@ document.addEventListener('keydown',e=>{
 $('#dialog').onclick=e=>{const d=$('#dialog'),rect=d.getBoundingClientRect();if(e.target===d&&(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom))d.close()}
 window.addEventListener('hashchange',render)
 // 关闭网页即结束本地服务：页面保持一条 SSE 长连接，连接断开后服务端自行退出
-if(location.protocol==='http:'){
+// 桌面版由窗口关闭来结束进程，不需要这段
+if(location.protocol==='http:'&&!document.documentElement.dataset.desktop){
   const sid=Math.random().toString(16).slice(2)+Date.now().toString(16)
   const beat=fresh=>fetch('/alive?id='+sid+(fresh?'&fresh=1':''),{cache:'no-store'}).catch(()=>{})
   try{
@@ -500,4 +501,37 @@ if(location.protocol==='http:'){
   }catch{}
   beat(1);setInterval(()=>beat(0),20000)
 }
+// 版本号与更新提示：版本来自 version.js，启动时比对 GitHub 最新 Release
+;(function(){
+  const ver=String(window.WF_VERSION||'')
+  if(!ver)return
+  const label=$('#verText')
+  if(label)label.textContent='v'+ver
+  const bar=$('#update'),text=$('#updateText'),link=$('#updateLink'),close=$('#updateClose')
+  if(!bar||!text||!link)return
+  const parts=v=>String(v).split('.').map(n=>parseInt(n,10)||0)
+  const newer=(a,b)=>{const x=parts(a),y=parts(b);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
+  const skipped=()=>{try{return localStorage.wfSkipUpdate||''}catch{return ''}}
+  const show=info=>{
+    if(!info.tag||!newer(info.tag,ver)||skipped()===info.tag)return
+    text.textContent='有新版本 v'+info.tag+'，当前 v'+ver
+    link.href=info.url||'https://github.com/PHF1156082161/WarframeLab/releases/latest'
+    bar.hidden=false
+  }
+  if(close)close.onclick=()=>{
+    bar.hidden=true
+    try{localStorage.wfSkipUpdate=(text.textContent.match(/v[\d.]+/)||[''])[0].slice(1)}catch{}
+  }
+  let cached=null
+  try{cached=JSON.parse(localStorage.wfUpdateCheck||'null')}catch{}
+  if(cached&&Date.now()-cached.at<21600000)return show(cached)
+  fetch('https://api.github.com/repos/PHF1156082161/WarframeLab/releases/latest',{headers:{Accept:'application/vnd.github+json'},cache:'no-store'})
+    .then(r=>r.ok?r.json():null)
+    .then(d=>{
+      if(!d||!d.tag_name)return
+      const info={tag:String(d.tag_name).replace(/^v/,''),url:d.html_url,at:Date.now()}
+      try{localStorage.wfUpdateCheck=JSON.stringify(info)}catch{}
+      show(info)
+    }).catch(()=>{})
+})()
 

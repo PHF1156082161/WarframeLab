@@ -8,10 +8,17 @@ Warframe build / riven / market companion for the global server. Zero-dependency
 
 **v1.3 · Windows 桌面版**
 
+桌面版（不需要 Node.js，不弹浏览器）：
+
+- [WarframeLab-v1.3.0-setup.exe](https://github.com/PHF1156082161/WarframeLab/releases/download/v1.3/WarframeLab-v1.3.0-setup.exe) 安装版，带开始菜单与桌面快捷方式，可正常卸载。
+- [WarframeLab-v1.3.0-portable.exe](https://github.com/PHF1156082161/WarframeLab/releases/download/v1.3/WarframeLab-v1.3.0-portable.exe) 免安装单文件，拷到哪都能跑，启动时先解压到临时目录。
+
+浏览器版（需要 Node.js 18 以上）：
+
 - [WarframeLab-v1.3-full.zip](https://github.com/PHF1156082161/WarframeLab/releases/download/v1.3/WarframeLab-v1.3-full.zip) 内置卡图和中文 OCR 引擎。
 - [WarframeLab-v1.3-lite.zip](https://github.com/PHF1156082161/WarframeLab/releases/download/v1.3/WarframeLab-v1.3-lite.zip) 不带本地卡图和 OCR 引擎，按需联网加载。
 
-解压后双击 `启动工具.vbs`，默认浏览器自动打开，后台服务不显示命令行窗口。建议联网使用。
+exe 双击即用；zip 版解压后双击 `启动工具.vbs`，默认浏览器自动打开，后台服务不显示命令行窗口。建议联网使用。
 
 ## 功能
 
@@ -41,13 +48,25 @@ Warframe build / riven / market companion for the global server. Zero-dependency
 
 ## 快速开始
 
-环境要求：Windows + Node.js 18 以上（在线查价使用系统自带的 `curl.exe`）。不需要安装任何第三方包。
+环境要求：Windows 10/11。**桌面版 exe 不需要装 Node.js，也不需要浏览器**；vbs/zip 版需要 Node.js 18 以上（在线查价使用系统自带的 `curl.exe`），不需要第三方包。
+
+exe 版（推荐）：
+
+1. 下载 `WarframeLab-v1.3.0-setup.exe`（安装版）或 `WarframeLab-v1.3.0-portable.exe`（免安装单文件）。
+2. 双击运行，应用会在自己的窗口里打开页面，不再弹浏览器。
+3. 关掉窗口就退出，没有常驻后台服务。免安装版每次启动要先解压到临时目录，机械硬盘上约一分钟；安装版没有这一步，启动更快。
+
+vbs/zip 版：
 
 1. 下载发布包，或克隆本仓库。
 2. 双击 `启动工具.vbs`。服务在后台静默启动，不会出现命令行窗口，浏览器会自动打开 `http://127.0.0.1:16738/`。
 3. 端口被占用时会依次尝试到 `16747`。**关掉浏览器里的页面，服务会在约 5 秒后自己退出**，不用再手动停；刷新（F5）不会误停；页面崩溃没能断开时，最多 3 分钟心跳过期后也会收尾。
 
 发布包里只有 `启动工具.vbs` 和兜底用的 `停止工具.vbs`（一般用不到），不包含 `启动工具.cmd`。
+
+## 版本更新
+
+页面右下角会自动比对 GitHub 最新 Release：有新版本时提示「有新版本 vX」，点「下载」跳发布页，点 × 忽略这个版本直到下次启动。检查结果缓存 6 小时，不联网时静默跳过。当前版本号只写在 `version.js` 一处。
 
 手动启动：
 

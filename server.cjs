@@ -7,6 +7,8 @@ const curl = process.platform==='win32'?path.join(process.env.SystemRoot,'System
 const types = {'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.webp':'image/webp','.wasm':'application/wasm','.traineddata':'application/octet-stream'}
 let root = '127.0.0.1:16738'
 let lastSeen = Date.now()
+// 桌面版（Electron）由窗口关闭结束进程，不再用页面心跳判断退出
+const desktop = process.env.WF_DESKTOP === '1'
 // 页面心跳会话：全部页面关闭后自动退出，不再需要「停止工具.vbs」
 const sessions = new Map()
 const live = new Set()
@@ -67,12 +69,12 @@ let lastRequest = 0
 const server = http.createServer(async (req,res)=>{
   lastSeen = Date.now()
   const send=(status,body,type='text/plain')=>{
-    res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob:; connect-src 'self' data: https://cdn.jsdelivr.net; img-src 'self' blob: data: https://huiji-public.huijistatic.com https://cdn.jsdelivr.net; frame-ancestors 'none'; base-uri 'none'"})
+    res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob:; connect-src 'self' data: https://cdn.jsdelivr.net https://api.github.com; img-src 'self' blob: data: https://huiji-public.huijistatic.com https://cdn.jsdelivr.net; frame-ancestors 'none'; base-uri 'none'"})
     res.end(body)
   }
   if(req.headers.host!=='127.0.0.1:'+req.socket.localPort&&(!publicURL||req.headers.host!==new URL(publicURL).host))return send(403,'Forbidden')
   if(req.headers.origin&&req.headers.origin!==(publicURL||'http://127.0.0.1:'+req.socket.localPort))return send(403,'Forbidden')
-  if(req.url==='/events'){
+  if(req.url==='/events'&&!desktop){
     res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store','Connection':'keep-alive','X-Content-Type-Options':'nosniff'})
     res.write('retry: 4000\n\n')
     live.add(res)
@@ -90,7 +92,7 @@ const server = http.createServer(async (req,res)=>{
     return
   }
   const beat=req.url.match(/^\/(alive|bye)\?id=([a-z0-9]{6,64})(&fresh=1)?$/)
-  if(beat){
+  if(beat&&!desktop){
     if(beat[1]==='alive'){
       if(beat[3])sessions.clear()
       sessions.set(beat[2],Date.now())
@@ -113,9 +115,9 @@ const server = http.createServer(async (req,res)=>{
   const route=req.url==='/'?'/index.html':req.url
   if(route==='/index.html'){
     const html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8')
-    return send(200,html.replace('<html ',`<html data-edition="${edition}" `),types['.html'])
+    return send(200,html.replace('<html ',`<html data-edition="${edition}"${desktop?' data-desktop="1"':''} `),types['.html'])
   }
-  if(/^\/(style\.css|(?:app|catalog|builds|riven|rules|roster|social|guide|ocr|zh)\.js|assets\/[a-z0-9_]+\.(?:webp|svg)|assets\/tesseract\/(?:[a-z0-9_.\/-]+))$/.test(route)){
+  if(/^\/(style\.css|(?:app|version|catalog|builds|riven|rules|roster|social|guide|ocr|zh)\.js|assets\/[a-z0-9_]+\.(?:webp|svg)|assets\/tesseract\/(?:[a-z0-9_.\/-]+))$/.test(route)){
     fs.readFile(path.join(__dirname,route),(err,body)=>err?send(404,'Not found'):send(200,body,types[path.extname(route)]))
     return
   }
@@ -162,7 +164,7 @@ const server = http.createServer(async (req,res)=>{
 // Probe a running copy before opening it. An unrelated listener must never receive a browser launch.
 const crypto=require('node:crypto')
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex')
-const fingerprint=hash(Buffer.concat(['server.cjs','community.cjs','rules.js','app.js','guide.js','ocr.js','social.js','roster.js','riven.js','catalog.js','builds.js','index.html','style.css'].map(f=>fs.readFileSync(path.join(__dirname,f))).concat(Buffer.from(edition))))
+const fingerprint=hash(Buffer.concat(['server.cjs','community.cjs','rules.js','app.js','guide.js','ocr.js','social.js','roster.js','riven.js','catalog.js','builds.js','version.js','index.html','style.css'].map(f=>fs.readFileSync(path.join(__dirname,f))).concat(Buffer.from(edition))))
 function sameApp(port){
   return new Promise(resolve=>{
     const req=http.get({hostname:'127.0.0.1',port,path:'/version',timeout:1400},res=>{
@@ -217,6 +219,6 @@ if(require.main===module){
     },30000).unref()
   }
 }
-module.exports=server
+module.exports=Object.assign(server,{start,url:()=>'http://'+root+'/',desktop})
 
 

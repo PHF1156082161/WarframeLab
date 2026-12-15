@@ -1,0 +1,76 @@
+// 桌面版外壳：起本地服务，再用窗口加载页面；关闭窗口即退出进程
+const {app,BrowserWindow,shell,dialog,Menu}=require('electron')
+const path=require('node:path')
+const fs=require('node:fs')
+
+process.env.WF_DESKTOP='1'
+// 启动异常写日志，出问题时能直接看原因
+const logFile=path.join(app.getPath('temp'),'warframelab-desktop.log')
+function log(msg){
+  try{fs.appendFileSync(logFile,new Date().toISOString()+' '+msg+'\n')}catch{}
+}
+process.on('uncaughtException',err=>{
+  log('uncaughtException: '+(err&&err.stack||err))
+  try{dialog.showErrorBox('启动失败',String(err&&err.message||err))}catch{}
+  app.quit()
+})
+
+const server=require(path.join(__dirname,'..','server.cjs'))
+
+let win=null
+let shown=false
+
+function open(port){
+  if(shown)return
+  shown=true
+  win=new BrowserWindow({
+    width:1320,
+    height:900,
+    minWidth:980,
+    minHeight:680,
+    backgroundColor:'#090e14',
+    title:'星际工坊 · Warframe 配卡与紫卡查询',
+    autoHideMenuBar:true,
+    webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false}
+  })
+  Menu.setApplicationMenu(null)
+  win.loadURL('http://127.0.0.1:'+port+'/')
+  // 站外链接交给系统浏览器，不在应用里开新窗口
+  win.webContents.setWindowOpenHandler(({url})=>{
+    if(/^https?:/i.test(url))shell.openExternal(url)
+    return {action:'deny'}
+  })
+  win.webContents.on('will-navigate',(e,url)=>{
+    if(!url.startsWith('http://127.0.0.1:')){e.preventDefault();shell.openExternal(url)}
+  })
+  win.on('closed',()=>{win=null})
+  // 页面里的 Ctrl+F5 之类刷新保留，开发者工具只在调试时需要
+  if(process.env.WF_DEV)win.webContents.openDevTools({mode:'detach'})
+}
+
+if(!app.requestSingleInstanceLock()){
+  app.quit()
+}else{
+  app.on('second-instance',()=>{
+    if(win){if(win.isMinimized())win.restore();win.focus()}
+  })
+  app.whenReady().then(()=>{
+    server.once('listening',()=>open(server.address().port))
+    server.once('error',err=>{
+      // start() 只在端口段全占满时把错误留在外面
+      dialog.showErrorBox('启动失败',String(err&&err.message||err))
+      app.quit()
+    })
+    server.start(16738)
+    // 兜底：8 秒还没起来就提示，避免窗口一直不出现
+    setTimeout(()=>{
+      if(shown)return
+      const addr=server.address()
+      if(addr&&addr.port)return open(addr.port)
+      dialog.showErrorBox('启动失败','本地端口 16738-16747 都被占用，请关掉占用端口的程序后重试。')
+      app.quit()
+    },8000)
+  })
+  app.on('window-all-closed',()=>app.quit())
+  app.on('before-quit',()=>{try{server.close()}catch{}})
+}

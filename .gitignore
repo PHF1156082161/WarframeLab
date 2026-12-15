@@ -13,3 +13,7 @@ desktop.ini
 node_modules/
 .vscode/
 .idea/
+
+# 桌面版构建产物
+dist/
+build/*.png
