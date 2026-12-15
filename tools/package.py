@@ -33,8 +33,8 @@ def collect(lite=False):
     return files
 
 def build(lite):
-    suffix = 'lite' if lite else 'full'
-    path = os.path.join(OUT, f'{NAME}-v{VERSION}-{suffix}.zip')
+    # 完整版不带后缀，只有轻量版标 lite
+    path = os.path.join(OUT, f'{NAME}-v{VERSION}' + ('-lite' if lite else '') + '.zip')
     files = collect(lite)
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for rel in files:
