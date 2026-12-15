@@ -8,12 +8,12 @@ Warframe build / riven / market companion for the global server. Zero-dependency
 
 **直接下载**（两个版本，按需选择，功能完全一致）：
 
-- [WarframeLab-v1.2-full.zip](https://github.com/PHF1156082161/WarframeLab/releases/latest/download/WarframeLab-v1.2-full.zip)：完整版，约 105 MB，内置 1,362 张 MOD 卡面，断网也能看卡图。
-- [WarframeLab-v1.2-lite.zip](https://github.com/PHF1156082161/WarframeLab/releases/latest/download/WarframeLab-v1.2-lite.zip)：轻量版，约 0.4 MB，不带本地卡图，卡面自动从维基联网加载（首次浏览需联网）。
+- [WarframeLab-v1.21-full.zip](https://github.com/PHF1156082161/WarframeLab/releases/latest/download/WarframeLab-v1.21-full.zip)：完整版，约 112 MB，内置 1,362 张 MOD 卡面与紫卡识别引擎，断网也能看卡图、做识别。
+- [WarframeLab-v1.21-lite.zip](https://github.com/PHF1156082161/WarframeLab/releases/latest/download/WarframeLab-v1.21-lite.zip)：轻量版，约 0.4 MB，不带本地卡图，卡面与识别引擎自动联网加载（首次使用需联网）。
 
 解压后双击 `启动工具.vbs` 即可。
 
-当前版本：**v1.2（豆包版）**。本版起启动服务不再需要挂着命令行窗口；MOD 与赋能说明已全部改为中文，数值与卡面上印的一致。
+当前版本：**v1.21（豆包版）**。在 v1.2 的基础上加入紫卡截图识别；启动服务仍不需要挂着命令行窗口；MOD 与赋能说明已全部改为中文，数值与卡面上印的一致。
 
 ![配卡库](assets/screenshot_builds.webp)
 
@@ -22,6 +22,7 @@ Warframe build / riven / market companion for the global server. Zero-dependency
 - **配卡攻略**：853 套方案，其中 23 套 WFSim 武器参考、19 套基于 WFSim 战甲面板的本站搭配、811 套按装备类别与基础面板生成的「通用参考」，覆盖 686 个武器、122 个战甲和 40 个同伴条目。同一装备的多套方案在详情中切换，查价后可返回原卡槽。支持中文、英文、别名与 MOD 名搜索（「花甲」「毒囊」「阿利乌」）。
 - **卡槽与容量**：八个常规槽按游戏顺序展示，战甲含光环、特殊功能槽与双赋能，武器含特殊功能与赋能，近战含架势；按基础 60 容量与槽位极性、光环/架势加成估算消耗。
 - **紫卡计算**：423 个武器系列、32 个普通词条与 18 个融合词条，支持 3+1 / 2+1 / 3+0 / 2+0 四种组合，给出理论数值区间、流派洗卡建议及 WM 挂单样本价差；可在「我的配卡」中自选词条安装一张自定义紫卡。
+- **紫卡截图识别**：上传、拖入或 Ctrl+V 粘贴卡面截图，识别武器名与四行词条，自动推断组合与正负后填进数值栏；识别在浏览器本地完成（Tesseract + 中文语言包），图片不上传，结果可逐条改正。
 - **交易市场**：3,990 件物品的挂单索引，显示最多五条在线买卖挂单，15 秒缓存，点击订单复制私聊文本。
 - **WFSim 榜单**：按 48 种条件组合查询武器榜单前三，结果缓存一小时，可直接查看对应配卡。
 - **社区配卡**：本地账号发布、筛选、排序与复制方案，数据仅保存在本机 `.private/community.json`。
@@ -59,7 +60,7 @@ node server.cjs          # 仅启动服务
 node check.cjs           # 自检目录、卡槽、图标、紫卡区间与筛选组合
 ```
 
-不启动服务、直接双击 `index.html` 时进入离线版，市场与 WFSim 查询会自动降级。
+不启动服务、直接双击 `index.html` 时进入离线版，市场、WFSim 查询与紫卡截图识别会自动降级或不可用。
 
 ## 目录结构
 
@@ -67,6 +68,7 @@ node check.cjs           # 自检目录、卡槽、图标、紫卡区间与筛�
 | --- | --- |
 | `index.html` / `style.css` | 单页入口与样式 |
 | `app.js` | 界面渲染、配卡编辑、市场与交互逻辑 |
+| `ocr.js` | 紫卡截图识别：图片预处理、OCR 调用、词条解析与结果确认 |
 | `catalog.js` | 装备、MOD、赋能与物品目录 |
 | `builds.js` | 853 套配卡方案与生成规则入口 |
 | `riven.js` / `rules.js` | 紫卡区间计算与配卡校验规则 |
@@ -76,6 +78,7 @@ node check.cjs           # 自检目录、卡槽、图标、紫卡区间与筛�
 | `server.cjs` / `community.cjs` | 本地 HTTP 服务与社区数据存储 |
 | `check.cjs` | 无依赖自检脚本 |
 | `assets/` | 卡面、装备插图与界面截图（轻量版不打包 `mod_*.webp`，卡面走联网） |
+| `assets/tesseract/` | 紫卡识别的 tesseract.js 与中文语言包（约 15 MB，轻量版不打包，改从 CDN 取） |
 | `使用说明.md` | 完整使用说明（配卡、紫卡、市场、社区、部署细节） |
 
 ## 数据来源

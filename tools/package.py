@@ -5,9 +5,11 @@ import os, sys, zipfile, fnmatch
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.dirname(ROOT)
 NAME = 'WarframeLab'
+VERSION = '1.21'
 EXCLUDE_DIRS = {'.git', '.private', 'node_modules', '.vscode', '.idea', '__pycache__'}
-# 轻量版剔除的图片：MOD 卡面、装备插图、README 截图
-LITE_SKIP = ['assets/mod_*.webp', 'assets/screenshot_*.webp', 'assets/*.webp']
+# 轻量版剔除的图片与识别引擎：MOD 卡面、装备插图、README 截图、本地 OCR 运行时
+LITE_SKIP = ['assets/mod_*.webp', 'assets/screenshot_*.webp', 'assets/*.webp',
+             'assets/tesseract/*', 'assets/tesseract/core/*', 'assets/tesseract/lang/*']
 
 def collect(lite=False):
     files = []
@@ -28,7 +30,7 @@ def collect(lite=False):
 
 def build(lite):
     suffix = 'lite' if lite else 'full'
-    path = os.path.join(OUT, f'{NAME}-v1.2-{suffix}.zip')
+    path = os.path.join(OUT, f'{NAME}-v{VERSION}-{suffix}.zip')
     files = collect(lite)
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for rel in files:

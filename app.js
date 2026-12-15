@@ -308,6 +308,7 @@ function lookupPage(){
   $('#main').innerHTML=`<section class="hero short"><div class="eyebrow">${r?'RIVEN LAB':'WARFRAME.MARKET'}</div><h1>${r?'紫卡分析':'交易市场'}</h1>
   <div class="picker">${searchBox(r?'搜索武器系列，如 托里德 / Torid':'搜索物品、MOD、赋能或 Prime 套装…')}<div id="options" hidden></div></div></section><div id="panel"></div>`
   const input=$('#query'),menu=$('#options')
+  if(r){$('#panel').insertAdjacentHTML('beforebegin','<div id="ocrBox"></div>');window.RivenOCR&&RivenOCR.mount($('#ocrBox'))}
   const catalog=r?weapons:items
   const quick=r?['torid','akarius','glaive','nataruk','laetum','burston','ocucor','nikana','felarx']:['wisp_prime_set','glaive_prime_set','arcane_energize','galvanized_chamber','mesa_prime_set','primed_continuity']
   const show=()=>{
@@ -355,7 +356,7 @@ function rivenPanel(){
     const cell=(a,n)=>a?`<td><label class="measure ${n?'negative':''}"><span>${a.label}</span><input aria-label="${statName(i,t)}${n?'负面':'正面'}实测" data-measure="${i},${n}" type="number" step="any" placeholder="实测" value="${measurements[i+','+n]??''}"><output></output></label></td>`:'<td>—</td>'
     rows.push(`<tr><th>${statName(i,t)}${fused?'<b class="fusion">融合</b>':rec.includes(i)?'<b>优先</b>':i===bad&&neg?'<b class="minus">可负</b>':''}${fused?'<small class="recipe">'+recipes.join('<br>或 ')+'</small>':''}</th>${cell(pos,0)}${mode.endsWith('1')?cell(neg,1):''}</tr>`)
   }
-  $('#panel').innerHTML=`<section class="box rbox"><div class="between"><div><small>${types[t]} · ${esc(en)} ${g==='sentinel'?' · 同伴':''}</small><h2>${esc(name)} <span>裂罅 MOD</span></h2></div>${link('https://warframe.market/auctions/search?sort_by=price_asc&type=riven&weapon_url_name='+weapon,'查看紫卡挂单')}</div>
+  $('#panel').innerHTML=`<section class="box rbox"><div class="between"><div><small>${types[t]} · ${esc(en)} ${g==='sentinel'?' · 同伴':''}</small><h2>${esc(name)} <span>裂罅 MOD</span></h2></div><div class="rbox-tools"><button class="soft" data-ocr>上传截图识别</button>${link('https://warframe.market/auctions/search?sort_by=price_asc&type=riven&weapon_url_name='+weapon,'查看紫卡挂单')}</div></div>
   <div class="recs">${b?equipmentImage(b):''}<div><div class="pills"><select id="profile" aria-label="推荐流派">${Object.keys({auto:1,...profiles}).map(k=>`<option value="${k}" ${k===styleKey?'selected':''}>${({auto:'默认推荐',crit:'暴击流',status:'触发流',light:'轻击流',heavy:'重击流'})[k]}</option>`).join('')}</select><strong class="fusion">+ ${statName(pick,t)} · 融合</strong>${rec.map(i=>' <strong>+ '+statName(i,t)+'</strong>').join('')}${mode.endsWith('1')?`<strong class="minus">− ${statName(bad,t)}</strong>`:''}</div><p>${note}${!b&&!custom?'（通用建议）':''}</p></div></div>
   <div class="between controls"><div class="switch">${Object.keys(layouts).map(s=>`<button data-mode="${s}" class="${s===mode?'on':''}">${s}</button>`).join('')}</div>
   <span class="maxrank">满级紫卡 · 8 级</span></div>

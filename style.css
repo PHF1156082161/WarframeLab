@@ -309,3 +309,31 @@ dialog:has(.auth){max-width:500px}
 .routebox button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:#143032}
 #baseVariant{margin-top:8px;padding:6px;background:var(--panel);color:inherit;border:1px solid var(--line)}
 #rollmarket,#rollboard{margin-top:10px}
+
+/* 紫卡截图识别 */
+.ocr-entry{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin:0 0 22px;padding:18px 22px;border:1px dashed #3a5566;border-radius:13px;background:linear-gradient(100deg,#101b26,#0d1620)}
+.ocr-entry strong{display:block;font-size:15px;margin-bottom:5px}
+.ocr-entry span{color:var(--muted);font-size:13px}
+.rbox-tools{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+dialog.ocr{width:min(92vw,720px);max-height:88vh;padding:0}
+.ocr-sheet{padding:24px 26px;display:grid;gap:14px}
+.ocr-sheet h3{font-size:22px;margin:4px 0 0}
+.ocr-drop{display:grid;justify-items:center;gap:8px;padding:26px 20px;border:1px dashed #44606f;border-radius:11px;background:#0c151f;text-align:center;transition:.18s}
+.ocr-drop.hot{border-color:var(--accent);background:#12242a}
+.ocr-drop strong{font-size:16px}
+.ocr-drop span,.ocr-drop small{color:var(--muted);font-size:13px}
+#ocrStatus{color:var(--accent);font-size:13px;min-height:18px}
+.ocr-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.ocr-head label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.ocr-head select{min-width:180px;max-width:260px}
+.ocr-head small{color:#8fa2b4;font-size:12px}
+.ocr-table{width:100%;border-collapse:collapse;margin:6px 0}
+.ocr-table th{text-align:left;font-size:12px;color:var(--muted);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line)}
+.ocr-table td{padding:6px 8px;border-bottom:1px solid #1d2733}
+.ocr-table select{width:100%;min-width:130px}
+.ocr-table input{width:100%;background:#0b121b;border:1px solid #41425a;border-radius:6px;padding:7px 9px;color:var(--fg)}
+.ocr-sheet pre{max-height:180px;overflow:auto;background:#0b121b;border:1px solid var(--line);border-radius:8px;padding:12px;font-size:12px;line-height:1.6;color:#a9bccd;white-space:pre-wrap}
+.ocr-sheet details summary{cursor:pointer;color:#9fb4c8;font-size:13px}
+.ocr-actions{display:flex;gap:12px;flex-wrap:wrap}
+.ocr-tip{color:#7f92a4;font-size:12px;line-height:1.7}
+@media(max-width:610px){.ocr-entry{padding:14px 16px}.ocr-sheet{padding:18px 16px}.ocr-head select{min-width:0;width:100%}}
