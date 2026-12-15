@@ -7,6 +7,8 @@ OUT = os.path.dirname(ROOT)
 NAME = 'WarframeLab'
 VERSION = '1.21'
 EXCLUDE_DIRS = {'.git', '.private', 'node_modules', '.vscode', '.idea', '__pycache__'}
+# 前台调试版启动器不进发布包，用户统一用 启动工具.vbs 后台启动
+EXCLUDE_FILES = {'启动工具.cmd'}
 # 轻量版剔除的图片与识别引擎：MOD 卡面、装备插图、README 截图、本地 OCR 运行时
 LITE_SKIP = ['assets/mod_*.webp', 'assets/screenshot_*.webp', 'assets/*.webp',
              'assets/tesseract/*', 'assets/tesseract/core/*', 'assets/tesseract/lang/*']
@@ -20,6 +22,8 @@ def collect(lite=False):
             rel = n if rel_base == '.' else os.path.join(rel_base, n)
             rel = rel.replace('\\', '/')
             if rel.startswith('.') and rel != '.gitignore':
+                continue
+            if n in EXCLUDE_FILES:
                 continue
             if rel.endswith(('.zip', '.pyc')):
                 continue

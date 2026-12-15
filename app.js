@@ -406,7 +406,7 @@ async function marketPanel(){
   <div class="between controls"><b>PC · 在线挂单</b>${max?`<label>等级 <select id="marketRank"><option value="">全部</option>${Array.from({length:max+1},(_,j)=>`<option value="${j}" ${String(j)===modRank?'selected':''}>${j} 级</option>`).join('')}</select></label>`:''}<button class="soft" data-refresh>刷新挂单</button></div><div id="orders"></div></section>`
   if(max)$('#marketRank').onchange=e=>{modRank=e.target.value;marketPanel()}
   const area=$('#orders')
-  if(!live){area.innerHTML='<a class="primary" href="http://127.0.0.1:16738/#market/'+k+'">打开本机在线版</a><p>当前为离线版。点击上方链接查看该物品的在线挂单。要在此处显示订单，请双击目录中的「启动工具.cmd」，在新窗口内查询。</p>';return}
+  if(!live){area.innerHTML='<a class="primary" href="http://127.0.0.1:16738/#market/'+k+'">打开本机在线版</a><p>当前为离线版。点击上方链接查看该物品的在线挂单。要在此处显示订单，请双击目录中的「启动工具.vbs」后再查询。</p>';return}
   area.innerHTML='<p>正在查询 Warframe.market…</p>'
   try{
     const path='/orders/'+k+(modRank!==''?'?rank='+modRank:'')
@@ -451,9 +451,9 @@ document.addEventListener('click',e=>{
   if('delete'in a&&confirm('删除这套个人配卡？')){if(commit(builds.slice(guideCount).filter(b=>b.uid!==builds[current].uid)))showMine()}
   if('help'in a)modal(`<div class="inset"><h2>星际工坊</h2><p>国际服玩家工具 · 本地目录快照 2026-12-14</p>
   <h3>配卡查询</h3><p>按 / 聚焦搜索，可输入英文、中文、常用别名或 MOD。内置 23 套 WFSim 武器参考和 19 套基于 WFSim 战甲面板的本站搭配，另有 ${guideCount-curatedCount} 套按类型生成的参考。共覆盖 ${arsenal.length} 个 WFSim 目录条目，点击卡槽查看满级属性和极性。容量按满级 60 基础容量、槽位极性全部匹配估算。个人方案仅保存在本浏览器，可导出或导入。星标保存在当前浏览器和访问地址。</p>
-  <h3>榜单与分享</h3><p>${link('https://wfsim.app/zh','WFSim')} 榜单按当前武器和筛选条件查询前三名，成功结果缓存一小时。社区条件由发布者标注。登录后可在「我的配卡」中发布，只有连接同一服务的用户能看到。实时功能请双击「启动工具.cmd」。</p>
+  <h3>榜单与分享</h3><p>${link('https://wfsim.app/zh','WFSim')} 榜单按当前武器和筛选条件查询前三名，成功结果缓存一小时。社区条件由发布者标注。登录后可在「我的配卡」中发布，只有连接同一服务的用户能看到。实时功能请双击「启动工具.vbs」。</p>
   <h3>紫卡分析</h3><p>按武器系列查询 ${Object.keys(weapons).length} 种裂罅，Prime 等变体共用系列。编辑支持紫卡的武器时，点常规槽下的「自选紫卡词条」可填满级数值。推荐按流派或基础面板给出，范围参考 ${link('https://wiki.warframe.com/w/Riven_Mods','Warframe Wiki')}。国际服 U44.1 后普通词条按统一倍率 1.2 计算。</p>
-  <h3>数据与图片</h3><p>MOD 图片来自 ${link("https://warframe.huijiwiki.com/","灰机中文维基")}，词条核对可查 ${link('https://wiki.warframe.com/','英文维基')}，赋能图标来自 WFCD。部分图片可能反映旧版数据，中文属性按导出数据整理。装备图标及面板来自 ${link('https://github.com/WFCD/warframe-items','WFCD')}，游戏素材归 Digital Extremes 所有。物品和订单由 ${link('https://warframe.market','Warframe.market')} 提供。市场收录 ${marketKeys.length} 件物品，使用「启动工具.cmd」可在站内读取公开订单。无需登录。</p></div>`)
+  <h3>数据与图片</h3><p>MOD 图片来自 ${link("https://warframe.huijiwiki.com/","灰机中文维基")}，词条核对可查 ${link('https://wiki.warframe.com/','英文维基')}，赋能图标来自 WFCD。部分图片可能反映旧版数据，中文属性按导出数据整理。装备图标及面板来自 ${link('https://github.com/WFCD/warframe-items','WFCD')}，游戏素材归 Digital Extremes 所有。物品和订单由 ${link('https://warframe.market','Warframe.market')} 提供。市场收录 ${marketKeys.length} 件物品，使用「启动工具.vbs」可在站内读取公开订单。无需登录。</p></div>`)
   if('close'in a)$('#dialog').close()
   if('hot'in a){filter=-1;if(mine&&page==='builds'){mine=false;library()}filters();searchFor(a.hot)}
   if('filter'in a||el.id==='reset'){filter=+(a.filter??-1);limit=12;if(el.id==='reset')searchFor('');filters()}

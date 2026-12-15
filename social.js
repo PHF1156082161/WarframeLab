@@ -168,7 +168,7 @@ function loadRanks(){
  const e=equipIndex.get(rankID),el=$('#hublist'),request=++generation,rule=activeRule
  $('#wfsrc').innerHTML=sourceLink(e)
  rankRows=[];clearTimeout(timerRank)
- if(!live){el.innerHTML='<p>实时排名需要在线版，请双击「启动工具.cmd」。</p>';return}
+ if(!live){el.innerHTML='<p>实时排名需要在线版，请双击「启动工具.vbs」。</p>';return}
  el.innerHTML='<p>正在向 WFSim 查询这一组条件…</p>'
  timerRank=setTimeout(async()=>{
    try{
@@ -189,7 +189,7 @@ function loadRanks(){
 
 
 async function api(action,data){
-  if(!live)throw Error('请双击启动工具.cmd，登录和社区功能需要本地服务。')
+  if(!live)throw Error('请双击启动工具.vbs，登录和社区功能需要本地服务。')
   const res=await fetch('/community/'+action,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
   if(!res.headers.get('content-type')?.startsWith('application/json'))throw Error('社区服务不可用，请重启最新版启动工具。')
   const value=await res.json()
@@ -364,7 +364,7 @@ document.addEventListener('click',async e=>{
  if(!wm&&!('rollboard'in a))return
  const root=$(wm?'#rollmarket':'#rollboard'),t=weapons[weapon][2],m=mode
  const b=originals.find(x=>x.key===weapon&&hasRiven(x))
- if(!live){root.textContent='请双击启动工具.cmd 使用实时查询。';return}
+ if(!live){root.textContent='请双击启动工具.vbs 使用实时查询。';return}
  root.textContent='正在查询…';btn.disabled=true
  try{
    const url=wm?'/riven-prices/'+encodeURIComponent(weapon):'/wfboard/'+b.sim+'/'+defaultRule
@@ -375,7 +375,7 @@ document.addEventListener('click',async e=>{
      if(!root.isConnected)return
      res=await load()
    }
-   if(res.status===404&&wm){root.textContent='此服务版本较旧，关闭旧启动窗口并重新双击「启动工具.cmd」即可查询价差。';return}
+   if(res.status===404&&wm){root.textContent='此服务版本较旧，关闭旧启动窗口并重新双击「启动工具.vbs」即可查询价差。';return}
    if(!res.ok)throw Error()
    const data=await res.json()
    if(wm)root.innerHTML=priceInfo(data,t,m)
