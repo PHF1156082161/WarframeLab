@@ -7,6 +7,24 @@ const curl = process.platform==='win32'?path.join(process.env.SystemRoot,'System
 const types = {'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.webp':'image/webp','.wasm':'application/wasm','.traineddata':'application/octet-stream'}
 let root = '127.0.0.1:16738'
 let lastSeen = Date.now()
+// 页面心跳会话：全部页面关闭后自动退出，不再需要「停止工具.vbs」
+const sessions = new Map()
+const live = new Set()
+const SESSION_TTL = 180000
+const CLOSE_GRACE = 5000
+let sawSession = false
+let stopTimer = null
+const allClosed = () => !live.size && !sessions.size
+function scheduleStop(){
+  if(stopTimer)return
+  stopTimer = setTimeout(()=>{
+    stopTimer = null
+    if(!allClosed())return
+    server.close(()=>process.exit(0))
+    setTimeout(()=>process.exit(0),1500).unref()
+  },CLOSE_GRACE)
+  stopTimer.unref?.()
+}
 const idleIndex = process.argv.indexOf('--idle')
 const idleSeconds = idleIndex > 0 ? Math.max(120, Number.parseInt(process.argv[idleIndex + 1], 10) || 0) : 0
 const {community,weapons,arsenal,rulerKeys,publicURL}=require('./community.cjs')
@@ -53,6 +71,36 @@ const server = http.createServer(async (req,res)=>{
   }
   if(req.headers.host!=='127.0.0.1:'+req.socket.localPort&&(!publicURL||req.headers.host!==new URL(publicURL).host))return send(403,'Forbidden')
   if(req.headers.origin&&req.headers.origin!==(publicURL||'http://127.0.0.1:'+req.socket.localPort))return send(403,'Forbidden')
+  if(req.url==='/events'){
+    res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store','Connection':'keep-alive','X-Content-Type-Options':'nosniff'})
+    res.write('retry: 4000\n\n')
+    live.add(res)
+    sawSession=true
+    if(stopTimer){clearTimeout(stopTimer);stopTimer=null}
+    const ping=setInterval(()=>{try{res.write(': ping\n\n')}catch{}},20000)
+    ping.unref?.()
+    req.on('close',()=>{
+      clearInterval(ping)
+      live.delete(res)
+      // 长连接全断开视为页面已关，心跳记录同步作废，避免拖到心跳有效期
+      if(!live.size)sessions.clear()
+      if(sawSession&&allClosed())scheduleStop()
+    })
+    return
+  }
+  const beat=req.url.match(/^\/(alive|bye)\?id=([a-z0-9]{6,64})(&fresh=1)?$/)
+  if(beat){
+    if(beat[1]==='alive'){
+      if(beat[3])sessions.clear()
+      sessions.set(beat[2],Date.now())
+      sawSession=true
+      if(stopTimer){clearTimeout(stopTimer);stopTimer=null}
+    }else{
+      sessions.delete(beat[2])
+      if(sawSession&&allClosed())scheduleStop()
+    }
+    return send(200,'ok')
+  }
   if(req.url.startsWith('/community/'))return community(req,res,send,'http://127.0.0.1:'+req.socket.localPort)
   if(req.method!=='GET')return send(405,'Method not allowed')
   if(req.url==='/version')return send(200,fingerprint)
@@ -150,6 +198,12 @@ function start(port){
 if(require.main===module){
   server.once('listening',()=>ready(false))
   start(16738)
+  // 关掉网页（或页面崩溃没断开连接）后，没有页面连接和心跳就退出
+  setInterval(()=>{
+    const now=Date.now()
+    for(const [id,at] of sessions)if(now-at>SESSION_TTL)sessions.delete(id)
+    if(sawSession&&allClosed())scheduleStop()
+  },15000).unref()
   if(idleSeconds){
     setInterval(()=>{
       if(Date.now()-lastSeen<idleSeconds*1000)return

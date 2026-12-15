@@ -480,3 +480,14 @@ document.addEventListener('keydown',e=>{
 })
 $('#dialog').onclick=e=>{const d=$('#dialog'),rect=d.getBoundingClientRect();if(e.target===d&&(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom))d.close()}
 window.addEventListener('hashchange',render)
+// 关闭网页即结束本地服务：页面保持一条 SSE 长连接，连接断开后服务端自行退出
+if(location.protocol==='http:'){
+  const sid=Math.random().toString(16).slice(2)+Date.now().toString(16)
+  const beat=fresh=>fetch('/alive?id='+sid+(fresh?'&fresh=1':''),{cache:'no-store'}).catch(()=>{})
+  try{
+    const es=new EventSource('/events')
+    es.onerror=()=>beat(0)
+  }catch{}
+  beat(1);setInterval(()=>beat(0),20000)
+}
+
