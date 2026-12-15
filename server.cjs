@@ -6,6 +6,9 @@ const {execFile} = require('node:child_process')
 const curl = process.platform==='win32'?path.join(process.env.SystemRoot,'System32','curl.exe'):'curl'
 const types = {'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.webp':'image/webp'}
 let root = '127.0.0.1:16738'
+let lastSeen = Date.now()
+const idleIndex = process.argv.indexOf('--idle')
+const idleSeconds = idleIndex > 0 ? Math.max(120, Number.parseInt(process.argv[idleIndex + 1], 10) || 0) : 0
 const {community,weapons,arsenal,rulerKeys,publicURL}=require('./community.cjs')
 const boardCache=new Map()
 const pending=new Map()
@@ -43,6 +46,7 @@ const fetchBoard=async(weapon,ruler)=>{
 const cache = new Map()
 let lastRequest = 0
 const server = http.createServer(async (req,res)=>{
+  lastSeen = Date.now()
   const send=(status,body,type='text/plain')=>{
     res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; img-src 'self' https://huiji-public.huijistatic.com https://cdn.jsdelivr.net; frame-ancestors 'none'; base-uri 'none'"})
     res.end(body)
@@ -146,5 +150,12 @@ function start(port){
 if(require.main===module){
   server.once('listening',()=>ready(false))
   start(16738)
+  if(idleSeconds){
+    setInterval(()=>{
+      if(Date.now()-lastSeen<idleSeconds*1000)return
+      server.close(()=>process.exit(0))
+      setTimeout(()=>process.exit(0),2000).unref()
+    },30000).unref()
+  }
 }
 module.exports=server
