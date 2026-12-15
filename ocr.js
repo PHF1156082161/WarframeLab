@@ -9,14 +9,14 @@ const CDN = {
   core: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0',
   lang: 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_fast@main'
 }
-const O = { engine: null, local: true, busy: false, dialog: null, rows: [], file: null }
+const O = { engine: null, local: true, busy: false, dialog: null, preview: null }
 
 // ---------- 引擎 ----------
 function inject(src) {
   return new Promise((ok, no) => {
     const s = document.createElement('script')
     s.src = src; s.async = true
-    s.onload = () => ok(); s.onerror = () => no()
+    s.onload = () => ok(); s.onerror = () => no(new Error('识别引擎未加载，请检查网络或使用完整版'))
     document.head.append(s)
   })
 }
@@ -27,18 +27,25 @@ function status(text) {
 async function engine() {
   if (O.engine) return O.engine
   status('正在加载识别引擎…')
-  let local = true
-  try { await inject('assets/tesseract/tesseract.min.js') } catch { local = false; await inject(CDN.js) }
+  let local = !liteEdition
+  if(local){
+    try { await inject('assets/tesseract/tesseract.min.js') } catch { local = false }
+  }
+  if(!local)await inject(CDN.js)
   if (!window.Tesseract) throw new Error('引擎加载失败')
   O.local = local
   const cfg = local
     ? { workerPath: 'assets/tesseract/worker.min.js', corePath: 'assets/tesseract/core', langPath: 'assets/tesseract/lang', gzip: false }
     : { workerPath: CDN.worker, corePath: CDN.core, langPath: CDN.lang, gzip: false }
-  O.engine = await window.Tesseract.createWorker('chi_sim', 1, {
+  let timer
+  try {
+    O.engine = await Promise.race([window.Tesseract.createWorker('chi_sim', 1, {
     ...cfg,
-    cacheMethod: 'none',
+    cacheMethod: 'write',
+    errorHandler: err => console.warn(err),
     logger: m => { if (m.status === 'recognizing text') status('正在识别… ' + Math.round(m.progress * 100) + '%') }
-  })
+  }),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('识别引擎加载超时')),35000)})])
+  } finally { clearTimeout(timer) }
   await O.engine.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' })
   return O.engine
 }
@@ -46,7 +53,7 @@ async function engine() {
 // ---------- 预处理 ----------
 async function prepare(file) {
   const bmp = await createImageBitmap(file)
-  const scale = Math.min(3, Math.max(1, 1400 / bmp.width))
+  const scale = Math.min(3, 2600 / Math.max(bmp.width,bmp.height), Math.max(1, 1100 / bmp.width))
   const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale)
   const gray = document.createElement('canvas')
   gray.width = w; gray.height = h
@@ -79,7 +86,10 @@ async function prepare(file) {
 const clean = s => String(s).toLowerCase()
   .replace(/[\s·・.,，。:：!！?？_\-—–'’"“”()（）\[\]【】|]/g, '')
 const ALIAS = {
-  '多重射击': ['多重'], '暴击几率': ['暴率'], '暴击伤害': ['暴伤'], '触发几率': ['触发几率', '触发'],
+  '伤害':['基础伤害','基伤','近战伤害'], '弹药上限':['弹药最大值','备弹'], '变焦':['缩放','瞄准倍率'],
+  '投射物速度':['弹速','投射物飞行速度','投掷物飞行速度','投射物飞行速率'],
+  '后坐力':['后座力','后坐','后座'], '暴击几率':['暴率','暴击率','暴击概率'], '触发几率':['触发率','触发概率','触发'],
+  '多重射击': ['多重'], '暴击伤害': ['暴伤'],
   '攻击范围': ['范围'], '装填速度': ['装填'], '弹匣容量': ['弹匣'], '攻击速度': ['攻速'],
   '对 Corpus 伤害': ['对c系伤害', '对c伤害', '对科普斯伤害'],
   '对 Grineer 伤害': ['对g系伤害', '对g伤害', '对克隆尼伤害'],
@@ -91,8 +101,8 @@ function namesFor(t) {
     const base = stats[i][1]
     if (i < spliceStart && !base[t]) continue
     if (i >= spliceStart && !base[t] && !splices[i - spliceStart][1][t]) continue
-    const name = statName(i, t)
-    list.push({ i, name, keys: [name, ...(ALIAS[name] || [])].map(clean) })
+    const name = statName(i, t).replace(" *","")
+    list.push({ i, name, keys: [name, ...(ALIAS[name] || []), ...(name.endsWith('伤害')&&name.length===4?[name.slice(0,2)]:[])].map(clean) })
   }
   return list
 }
@@ -110,6 +120,7 @@ function scoreName(rest, keys) {
   return best
 }
 function numOf(line) {
+  line = line.normalize('NFKC').replace(/[—–﹣]/g,'-').replace(/(\d)\s*[,，。.]\s*(?=\d)/g,'$1.').replace(/(\d)\s+(?=\d)/g,'$1')
   const m = line.match(/([+\-−±])?\s*(?:[x×]\s*)?(\d[\d.,]*)\s*([%％])?/)
   if (!m) return null
   const sign = /[−\-]/.test(m[1] || '') ? -1 : 1
@@ -138,7 +149,7 @@ function values(digits, unit) {
   return out
 }
 function fits(i, t, mode, value) {
-  const test = pair => pair && value >= Math.min(pair[0], pair[1]) * 0.86 && value <= Math.max(pair[0], pair[1]) * 1.14
+  const test = pair => pair && value >= Math.min(...pair) && value <= Math.max(...pair)
   const pos = bounds(i, t, mode)
   if (pos && test(pos.pair)) return 0
   const neg = mode.endsWith('1') ? bounds(i, t, mode, true) : null
@@ -197,9 +208,13 @@ function resolve(entries, t) {
         if (slot >= 0) { pick = { v, slot }; break }
       }
       if (pick) { score++; detail.push({ i: e.i, v: pick.v, slot: pick.slot }) }
-      else detail.push({ i: e.i, v: e.cands[0], slot: e.cands[0] < 0 ? 1 : 0 })
+      else {
+        const v=e.cands[0], neg=e.i===16?v>0:stats[e.i][2]==='×'?v<1:v<0
+        detail.push({i:e.i,v,slot:+neg})
+      }
     }
-    const penalty = Math.abs(detail.length - (+mode[0] + +mode[2])) * 0.25
+    const neg=detail.filter(x=>x.slot).length
+    const penalty = Math.abs(detail.length-neg-(+mode[0])) + 1.5*Math.abs(neg-(+mode[2]))
     const total = score - penalty
     if (!best || total > best.total) best = { mode, total, detail, score }
   }
@@ -220,8 +235,8 @@ function dialogEl() {
       <small>只识别卡面上的武器名和词条数值，图片不会上传</small>
     </div>
     <div id="ocrStatus" role="status"></div>
-    <form id="ocrForm" hidden></form>
-    <p class="ocr-tip">识别用于省去手输，结果请对照卡面核对，不对的地方直接改。同一张卡第一次识别需要先载入约 3 MB 的语言包，之后走浏览器缓存。</p>
+    <div class="ocr-review"><img id="ocrPreview" alt="原始卡面" hidden><form id="ocrForm" hidden novalidate></form></div>
+    <p class="ocr-tip">识别用于省去手输，结果请对照卡面核对，不对的地方直接改。初次识别需加载中文语言包。完整版内置，轻量版需联网获取。</p>
   </div>`
   document.body.append(d)
   d.addEventListener('click', e => {
@@ -237,6 +252,11 @@ function dialogEl() {
     const f = e.dataTransfer.files && e.dataTransfer.files[0]
     if (f) scan(f)
   })
+  d.addEventListener('close',()=>{
+    if(O.preview)URL.revokeObjectURL(O.preview)
+    O.preview=null
+    $q('#ocrPreview',d).hidden=true
+  })
   O.dialog = d
   return d
 }
@@ -244,7 +264,7 @@ let input = null
 function pick() {
   if (!input) {
     input = document.createElement('input')
-    input.type = 'file'
+    input.type = 'file'; input.hidden = true
     input.accept = 'image/*'
     input.onchange = () => { if (input.files[0]) scan(input.files[0]) }
     document.body.append(input)
@@ -255,6 +275,7 @@ function pick() {
 function open() {
   const d = dialogEl()
   if (!d.open) d.showModal()
+  if(O.busy)return
   status('')
   $q('#ocrForm', d).hidden = true
   $q('#ocrForm', d).innerHTML = ''
@@ -263,9 +284,14 @@ async function scan(file) {
   if (O.busy) return
   const d = dialogEl()
   if (!d.open) d.showModal()
-  O.busy = true; O.file = file
+  O.busy = true
+  const preview=$q('#ocrPreview',d)
+  if(O.preview)URL.revokeObjectURL(O.preview)
+  O.preview=URL.createObjectURL(file)
+  preview.src=O.preview; preview.hidden=false
   const form = $q('#ocrForm', d)
   form.hidden = true
+  form.innerHTML = ''
   status('准备识别…')
   try {
     const { gray, bw } = await prepare(file)
@@ -274,102 +300,120 @@ async function scan(file) {
     const a = await w.recognize(gray)
     const b = await w.recognize(bw)
     status('正在解析词条…')
-    form.innerHTML = renderResult([a.data.text, b.data.text], [gray, bw])
+    renderResult(form,[a.data.text,b.data.text])
     form.hidden = false
-    status('识别完成，请核对后应用')
+    status('请对照原图核对武器、词条和数值')
   } catch (err) {
     console.error(err)
-    status('识别失败：' + (err && err.message ? err.message : '未知错误') + '。可换一张更清晰的卡面截图重试。')
+    renderResult(form,[]); form.hidden=false
+    status('识别失败：' + (err && err.message ? err.message : '未知错误') + '。可以直接手动录入。')
   } finally {
     O.busy = false
   }
 }
-function renderResult(texts, canvases) {
-  const joined = texts.join('\n')
-  let key = findWeapon(joined)
-  const t = key ? weapons[key][2] : 0
-  const entries = collect(texts, t)
-  const res = resolve(entries, t)
-  if (!key && entries.length) key = 'torid'
-  const names = key ? namesFor(weapons[key][2]) : []
-  const options = names.map(n => `<option value="${n.i}">${esc(n.name)}</option>`).join('')
-  const rowsData = res.detail.slice()
-  while (rowsData.length < 4) rowsData.push({ i: null, v: '', slot: 0 })
-  const rowsHtml = rowsData.map((row, j) => `<tr>
-      <td><select data-row="${j}" data-part="i"><option value="">—</option>${names.map(n => `<option value="${n.i}" ${n.i === row.i ? 'selected' : ''}>${esc(n.name)}</option>`).join('')}</select></td>
-      <td><input data-row="${j}" data-part="v" type="number" step="any" value="${row.v === '' ? '' : row.v}"></td>
-      <td><select data-row="${j}" data-part="s"><option value="0" ${row.slot ? '' : 'selected'}>正面</option><option value="1" ${row.slot ? 'selected' : ''}>负面</option></select></td>
-    </tr>`).join('')
-  const weaponOptions = Object.keys(weapons).sort((a, b) => weapons[a][0].localeCompare(weapons[b][0], 'zh'))
-    .map(k => `<option value="${k}" ${k === key ? 'selected' : ''}>${esc(weapons[k][0])}${weapons[k][1] ? ' · ' + esc(weapons[k][1]) : ''}</option>`).join('')
-  const modes = Object.keys(layouts).map(m => `<option value="${m}" ${m === res.mode ? 'selected' : ''}>${m}</option>`).join('')
-  const low = res.score < Math.min(2, res.detail.length)
-  setTimeout(() => {
-    const form = O.dialog && $q('#ocrForm', O.dialog)
-    if (!form) return
-    const wSel = $q('#ocrWeapon', form)
-    if (wSel) wSel.onchange = () => rebuild(wSel.value, $q('#ocrMode', form).value, form)
-    const mSel = $q('#ocrMode', form)
-    if (mSel) mSel.onchange = () => rebuild(wSel.value, mSel.value, form)
-    $q('[data-ocr-apply]', form) && $q('[data-ocr-apply]', form).addEventListener('click', e => { e.preventDefault(); apply(form) })
-    $q('[data-ocr-again]', form) && $q('[data-ocr-again]', form).addEventListener('click', e => { e.preventDefault(); pick() })
-  }, 0)
-  return `<div class="ocr-head">
-      <label>武器<select id="ocrWeapon">${weaponOptions}</select></label>
-      <label>组合<select id="ocrMode">${modes}</select></label>
-      <small>${low ? '有词条没对上，下面可以手动指定' : '已按区间推断组合与正负'}</small>
-    </div>
-    <table class="ocr-table"><thead><tr><th>词条</th><th>数值</th><th>位置</th></tr></thead><tbody>${rowsHtml}</tbody></table>
-    <details><summary>识别原文</summary><pre>${esc(joined.trim())}</pre></details>
-    <div class="ocr-actions"><button class="primary" data-ocr-apply>应用到紫卡分析</button><button class="soft" data-ocr-again>换一张</button></div>`
-}
-function rebuild(key, mode, form) {
-  const t = weapons[key][2]
-  const names = namesFor(t)
-  const current = [...form.querySelectorAll('select[data-part="i"]')].map(s => s.value)
-  const options = names.map(n => `<option value="${n.i}">${esc(n.name)}</option>`).join('')
-  form.querySelectorAll('select[data-part="i"]').forEach((s, j) => {
-    s.innerHTML = `<option value="">—</option>${options}`
-    s.value = current[j]
-  })
-  form.querySelectorAll('select[data-part="s"]').forEach(s => {
-    s.disabled = !mode.endsWith('1')
-    if (s.disabled) s.value = '0'
-  })
-}
-function apply(form) {
-  const key = $q('#ocrWeapon', form).value
-  const pickMode = $q('#ocrMode', form).value
-  const measurements = {}
-  for (const row of form.querySelectorAll('tr')) {
-    const sel = row.querySelector('select[data-part="i"]')
-    const val = row.querySelector('input[data-part="v"]')
-    const slot = row.querySelector('select[data-part="s"]')
-    if (!sel || !val) continue
-    const i = sel.value === '' ? null : Number(sel.value)
-    const v = parseFloat(val.value)
-    if (i === null || !Number.isFinite(v)) continue
-    const n = slot && pickMode.endsWith('1') ? Number(slot.value) : 0
-    measurements[i + ',' + n] = String(v)
+function renderResult(form,texts) {
+  const joined=texts.join('\n'), detected=findWeapon(joined)
+  const options=Object.keys(weapons).sort((a,b)=>weapons[a][0].localeCompare(weapons[b][0],'zh'))
+    .map(k=>`<option value="${k}" ${k===detected?'selected':''}>${esc(weapons[k][0])} · ${esc(weapons[k][1])}</option>`).join('')
+  form.innerHTML=`<div class="ocr-head">
+    <label>武器<select id="ocrWeapon"><option value="">未识别，请选择武器</option>${options}</select></label>
+    <label>组合<select id="ocrMode">${Object.keys(layouts).map(m=>`<option>${m}</option>`).join('')}</select></label></div>
+    <div id="ocrRows"></div>
+    <div id="ocrAnalysis"></div><p id="ocrError" role="alert"></p>
+    <div class="ocr-actions"><button class="primary" data-ocr-apply>应用到紫卡分析</button><button type="button" class="soft" data-ocr-again>换一张</button></div>
+    <details><summary>识别原文</summary><pre>${esc(joined.trim())}</pre></details>`
+  const choice=$q('#ocrWeapon',form), combo=$q('#ocrMode',form), body=$q('#ocrRows',form)
+  const error=$q('#ocrError',form), analysis=$q('#ocrAnalysis',form)
+  const submit=$q('[data-ocr-apply]',form)
+  $q('[data-ocr-again]',form).onclick=pick
+  let plan,rows=[],t
+  function rebuild(){
+    const k=choice.value
+    body.innerHTML=analysis.innerHTML=error.textContent=''
+    rows=[]
+    if(!k){submit.disabled=true;error.textContent='请先确认武器，选择后将重新解析识别原文。';return}
+    t=weapons[k][2]
+    plan=currentPlan(k,k===weapon?styleKey:'auto')
+    const entries=collect(texts,t).filter(e=>plan.positives.includes(e.i)||plan.negatives.includes(e.i))
+    const res=resolve(entries.slice(0,4),t)
+    combo.value=entries.length?res.mode:mode
+    body.innerHTML=`<small>识别到 ${entries.length} 项${entries.length>4?'，仅列出前 4 项':''} · 更换武器将重新解析 · 正负按卡面效果选择</small>`
+    for(let j=0;j<4;j++){
+      const row=document.createElement('div')
+      row.className='ocr-line'
+      row.innerHTML=`<select aria-label="词条 ${j+1}" data-part="i"></select>
+        <input type="number" step="any" placeholder="数值" aria-label="数值 ${j+1}" data-part="v">
+        <select data-part="s" aria-label="位置 ${j+1}"><option value="0">正面</option><option value="1">负面</option></select>`
+      body.append(row)
+      const [id,value,side]=row.children, entry=res.detail[j]
+      side.value=String(entry?.slot??0)
+      value.value=entry?.v??''
+      function items(selected){
+        const neg=side.value==='1',ids=neg?plan.negatives:plan.positives
+        id.innerHTML='<option value="">选择词条</option>'+ids.map(i=>`<option value="${i}" ${selected===i?'selected':''}>${rollOption(plan,i,t,neg)}</option>`).join('')
+      }
+      items(entry?.i)
+      side.onchange=()=>{items(id.value===''?null:+id.value);review()}
+      rows.push({id,value,side})
+    }
+    review()
   }
-  weapon = key
-  mode = pickMode
-  styleKey = 'auto'
-  rivenInput.set(key + '_' + pickMode, measurements)
-  if (O.dialog) O.dialog.close()
-  if (location.hash !== '#riven') go('riven')
-  else render()
-  toast('已填入识别结果，请核对区间位置')
+  function review(){
+    if(!choice.value)return
+    const m=combo.value,values={},seen=new Set()
+    let msg='',pos=0,neg=0,fused=0
+    for(const {id,value,side} of rows){
+      if(!id.value&&!value.value)continue
+      if(!id.value||!Number.isFinite(value.valueAsNumber)){msg='请补全词条和数值，或清空未使用的行。';continue}
+      const i=+id.value,n=+side.value
+      if(seen.has(i)){msg='同一张卡不能有重复词条。';continue}
+      seen.add(i)
+      if(i>=spliceStart)fused++
+      if(n)neg++;else pos++
+      values[i+','+n]=String(value.valueAsNumber)
+    }
+    if(fused>1)msg='一张卡最多包含一个融合词条。'
+    if(!msg&&(pos!==+m[0]||neg!==+m[2]))msg=`当前 ${pos} 正 ${neg} 负，请补齐词条或更改组合。`
+    error.textContent=msg
+    submit.disabled=!!msg
+    analysis.innerHTML=rollReport(plan,t,m,values)
+    return msg?null:values
+  }
+  choice.onchange=rebuild
+  form.oninput=e=>{if(e.target!==choice)review()}
+  form.onsubmit=e=>{
+    e.preventDefault()
+    const values=review()
+    if(!values)return
+    if(weapon!==choice.value)styleKey='auto'
+    weapon=choice.value;mode=combo.value
+    rivenInput.set(weapon+'_'+mode,values)
+    const fused=Object.keys(values).map(k=>parseInt(k,10)).find(i=>i>=spliceStart)
+    if(fused!==undefined)fusionPick.set(weapon,fused)
+    O.dialog.close()
+    if(location.hash!=='#riven')go('riven')
+    else render()
+    requestAnimationFrame(()=>document.querySelector('.rbox')?.scrollIntoView())
+    toast('已应用，切换路线可重新评估本卡')
+  }
+  rebuild()
 }
 
 // ---------- 挂载 ----------
 function mount(el) {
   if (!el) return
   el.innerHTML = `<div class="ocr-entry">
-    <div><strong>有现成的紫卡截图？</strong><span>上传或粘贴卡面，自动识别武器与四行词条，再进公式核数值。</span></div>
+    <div><strong>有现成的紫卡截图？</strong><span>上传或粘贴卡面，本地识别武器和词条，核对区间、推荐顺序与致命负。</span></div>
     <button class="soft" data-ocr-open>上传紫卡截图</button>
   </div>`
   el.querySelector('[data-ocr-open]').onclick = open
+  el.ondragover=e=>{e.preventDefault();el.classList.add('hot')}
+  el.ondragleave=()=>el.classList.remove('hot')
+  el.ondrop=e=>{
+    e.preventDefault();el.classList.remove('hot')
+    const f=e.dataTransfer.files[0]
+    if(f?.type.startsWith('image/'))scan(f)
+  }
 }
 window.RivenOCR = { mount, open, scan }
 document.addEventListener('click', e => {

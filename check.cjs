@@ -71,3 +71,49 @@ for(const [k,m] of Object.entries(modDB)){
 }
 assert(!HAS_ART||!fs.readdirSync('assets').some(file=>file.startsWith('screen_')))
 console.log(HAS_ART?'本地卡图：完整版':'本地卡图：无（轻量版，卡面联网）')
+
+// v1.3 不同入口使用相同的推荐顺序，词条方向和可用范围需与校验器一致。
+const {rollPlan,rollPosition}=vm.runInContext('({rollPlan,rollPosition})',ctx)
+for(const [key,[,,t]] of Object.entries(weapons)){
+ for(const style of t===4?['auto','light','heavy']:['auto','crit','status']){
+  const {routes}=rollPlan(key,style)
+  for(let j=0;j<routes.length;j++){
+   const p=rollPlan(key,style,j)
+   assert(p.route.safe.length&&p.route.risk.length&&p.fusionIds.length,key)
+   assert.equal(new Set(p.negatives).size,p.negatives.length)
+   assert.deepEqual(p.positives.slice(0,p.route.pos.length),p.route.pos)
+   for(const i of p.negatives)assert(bounds(i,t,'3+1',true),key)
+   for(const i of p.positives)assert(bounds(i,t,'3+1'),key)
+  }
+ }
+}
+for(const b of templates.values()){
+ if(!hasRiven(b))continue
+ const t=vm.runInContext('rivenType',ctx)(b)
+ const p=rollPlan(b.key,'auto',0,t,b.group.toLowerCase())
+ const pos=p.positives.filter(i=>i<32||i===p.fusionIds[0]).slice(0,3)
+ assert.equal(pos.length,3)
+ assert(!pos.includes(p.negatives[0]),b.id)
+ for(const i of p.positives)assert(rivenRange(b,i,'3+1',false),b.id)
+ for(const i of p.negatives)assert(rivenRange(b,i,'3+1',true),b.id)
+}
+assert.equal(rollPlan('boar').route.pos.join(','),'2,3,1,4,7,8,0')
+assert.equal(rollPlan('boar','auto',1).route.pos.join(','),'2,5,45,4,1,3')
+assert.equal(rollPlan('boar','auto',2).route.pos.join(','),'2,3,1,7,8,4,0')
+assert.equal(rollPlan('boar').negLabel(29),'推荐负')
+assert.equal(rollPlan('boar').negLabel(2),'致命负')
+assert.equal(rollPlan('laetum').negLabel(0),'推荐负')
+assert.equal(rollPlan('laetum','crit').negLabel(0),'致命负')
+assert.equal(rollPosition(16,1,72.9,0,'3+1'),'100%')
+assert.equal(rollPosition(16,1,89.1,0,'3+1'),'0%')
+assert.equal(rollPosition(0,1,-900,0,'3+1'),'超界')
+console.log('v1.3 路线排序、正负分类与区间校验通过')
+
+
+for(const style of ['auto','crit','status']){
+ for(const route of rollPlan('torid',style).routes){
+  assert(route.risk.includes(14))
+  assert(!route.accept.includes(14))
+ }
+}
+assert.notEqual(rollPlan('boar').negLabel(14),'致命负')

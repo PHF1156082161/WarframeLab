@@ -8,8 +8,8 @@ function wireImport(){$('#import').onchange=e=>{importPlan(e.target.files[0]);e.
 function equipmentImage(b){
   const p=equipIndex.get(b.id)?.picture
   const cdn=p?'https://cdn.jsdelivr.net/gh/WFCD/warframe-items@master/data/img/'+encodeURIComponent(p):''
-  const src=localArt.has(b.id)?'assets/'+b.id+'.webp':cdn
-  return src?`<img src="${esc(src)}" loading="lazy" referrerpolicy="no-referrer" alt="" data-equipment="${b.category}"${cdn&&localArt.has(b.id)?` data-cdn="${esc(cdn)}"`:''}>`:icon(icons[b.category],70)
+  const src=!liteEdition&&localArt.has(b.id)?'assets/'+b.id+'.webp':cdn
+  return src?`<img src="${esc(src)}" loading="lazy" referrerpolicy="no-referrer" alt="" data-equipment="${b.category}"${cdn&&!liteEdition&&localArt.has(b.id)?` data-cdn="${esc(cdn)}"`:''}>`:icon(icons[b.category],70)
 }
 document.addEventListener('error',e=>{
   const img=e.target
@@ -47,12 +47,19 @@ function editRiven(){
   $('#rivenChoice').innerHTML=`<div id="rvEdit"><div class="fields"><strong class="purple">自定义紫卡 · 满级</strong><select id="rvMode" aria-label="紫卡组合">${Object.keys(layouts).map(m=>`<option ${prev?.mode===m?'selected':''}>${m}</option>`).join('')}</select><select id="rvPol" aria-label="紫卡极性">${['madurai','vazarin','naramon'].map(p=>`<option value="${p}" ${prev?.pol===p?'selected':''}>${polarities[p]}</option>`).join('')}</select></div><div id="rvLines"></div><div class="actions"><button class="primary" data-applyrv>安装到第 ${activeSlot+1} 槽</button><button class="soft" data-cancelrv>取消</button><span class="over" id="rvError"></span></div><small>负值带负号，派系填倍率。最多一个融合词条。安装会移动已有紫卡，替换当前卡槽。</small></div>`
   function lines(init){
     const mode=$('#rvMode').value,t=rivenType(b),total=+mode[0]+Number(mode[2])
-    const suggested=advice(b.key),pos=[splicePick(b.key,'auto')[0],...suggested.good]
+    const plan=currentPlan(b.key,b.key===weapon?styleKey:'auto',t,b.group.toLowerCase())
+    let fused=false
+    const pos=plan.positives.filter(i=>{
+      if(i<spliceStart)return true
+      if(fused)return false
+      fused=true
+      return true
+    })
     $('#rvLines').innerHTML=Array.from({length:total},(_,j)=>{
       const neg=j>=+mode[0]
       const old=init&&prev?.lines[j]
-      const picked=old?old.i:neg?suggested.bad:pos[j]
-      return `<div class="rvRow"><b class="${neg?'over':'purple'}">${neg?'负面':'正面 '+(j+1)}</b><select aria-label="第 ${j+1} 个词条">${stats.map((s,i)=>rivenRange(b,i,mode,neg)?`<option value="${i}" ${i===picked?'selected':''}>${i>=spliceStart?'融合 · ':''}${statName(i,t)}</option>`:'').join('')}</select><input type="number" step="any" aria-label="词条数值 ${j+1}"><small></small></div>`
+      const picked=old?old.i:neg?plan.negatives[0]:pos[j]
+      return `<div class="rvRow"><b class="${neg?'over':'purple'}">${neg?'负面':'正面 '+(j+1)}</b><select aria-label="第 ${j+1} 个词条">${(neg?plan.negatives:plan.positives).map(i=>rivenRange(b,i,mode,neg)?`<option value="${i}" ${i===picked?'selected':''}>${rollOption(plan,i,t,neg)}</option>`:'').join('')}</select><input type="number" step="any" aria-label="词条数值 ${j+1}"><small></small></div>`
     }).join('')
     document.querySelectorAll('.rvRow').forEach((row,j)=>{
       const sel=row.querySelector('select'),input=row.querySelector('input')
@@ -119,7 +126,16 @@ function hub(){
   }
 }
 const traitIDs='critical_chance critical_damage multishot damage fire_rate status_chance status_duration toxin cold heat electricity magazine_capacity reload_speed ammo_maximum projectile_speed punch_through recoil zoom range initial_combo combo_duration heavy_attack_efficiency additional_combo_count_chance combo_count_chance slide_critical_chance finisher_damage damage_to_grineer damage_to_corpus damage_to_infested impact puncture slash ammo_efficiency viral status_damage weak_point_damage weak_point_critical_chance holster_reload heavy_attack_damage heavy_attack_wind_up_speed parry_angle slam_attack_damage gas corrosive radiation blast magnetic damage_to_orokin damage_to_techrot damage_to_scaldra'.split(' ')
-function trait(s){return traitIDs.indexOf(({critical_chance_for_slide_attack:'slide_critical_chance',attack_speed:'fire_rate',weapon_recoil:'recoil',melee_damage:'damage',projectile_flight_speed:'projectile_speed',weakpoint_damage:'weak_point_damage',weakpoint_critical_chance:'weak_point_critical_chance',melee_range:'range',electric:'electricity'})[s]||s)}
+// WM 拍卖使用的标识与 WFSim 短名不同。
+const wmTraits={
+ 'fire_rate_/_attack_speed':'fire_rate','base_damage_/_melee_damage':'damage',
+ damage_vs_grineer:'damage_to_grineer',damage_vs_corpus:'damage_to_corpus',damage_vs_infested:'damage_to_infested',
+ slash_damage:'slash',impact_damage:'impact',puncture_damage:'puncture',
+ heat_damage:'heat',cold_damage:'cold',electric_damage:'electricity',toxin_damage:'toxin',
+ blast_damage:'blast',gas_damage:'gas',viral_damage:'viral',corrosive_damage:'corrosive',
+ magnetic_damage:'magnetic',radiation_damage:'radiation'
+}
+function trait(s){return traitIDs.indexOf(wmTraits[s]||({critical_chance_for_slide_attack:'slide_critical_chance',attack_speed:'fire_rate',weapon_recoil:'recoil',melee_damage:'damage',projectile_flight_speed:'projectile_speed',weakpoint_damage:'weak_point_damage',weakpoint_critical_chance:'weak_point_critical_chance',melee_range:'range',electric:'electricity'})[s]||s)}
 function simName(k){return items[k]?.[0]||simNames[k]||String(k).replaceAll('_',' ')}
 function simRiven(r,b){
   const all=[...r.bonuses,...(r.malus?[r.malus]:[])],mode=r.bonuses.length+'+'+Number(!!r.malus)
@@ -287,83 +303,23 @@ document.addEventListener('click',async e=>{
     if('cancelrv'in a)choices()
   }catch(err){toast(err.message)}
 })
-// Weapon-family advice and reproducible observations are shown separately.
-const damageNames={impact:'冲击',slash:'切割',puncture:'穿刺',toxin:'毒素',gas:'毒气',heat:'火焰',electricity:'电击',radiation:'辐射',blast:'爆炸',magnetic:'磁力',cold:'冰冻',viral:'病毒',corrosive:'腐蚀',void:'虚空',true:'真实'}
-function panelStats(b,t){
- const rows=baseModes[b?.id]
- if(!rows)return '<p>该型号暂无分模式基础数据，以下采用系列建议。</p>'
- const fmt=(v,unit='')=>Number.isFinite(v)?+v.toFixed(2)+unit:'—'
- return `<div class="scroll"><table class="rollstats"><thead><tr><th>模式</th><th>暴击率</th><th>暴击倍率</th><th>触发率</th><th>${t===4?'攻速':'射速'}</th><th>弹丸 / 发</th><th>该段基础伤害</th></tr></thead><tbody>${rows.map(([name,cc,cd,sc,rate,pellets,dmg],i)=>{
- const total=dmg.reduce((a,d)=>a+d[1],0)
- const label=b.id==='torid'&&!i?'普通 · 直击':({'Direct Hit':'直击','Rocket Impact':'火箭直击','Primary Fire':'主要射击','Auto':'自动','Semi':'半自动'})[name]||name
- return `<tr><th>${esc(label)}</th><td>${fmt(cc,'%')}</td><td>${cd?'×'+fmt(cd):'—'}</td><td>${fmt(sc,'%')}</td><td>${fmt(rate,'/秒')}</td><td>${t===4?'—':pellets??(b.id==='torid'?1:'—')}</td><td>${total?fmt(total):'—'} <small>${dmg.map(([k,v])=>esc(damageNames[k]||k)+fmt(100*v/total,'%')).join(' · ')}</small></td></tr>`
- }).join('')}</tbody></table></div>`
-}
-const toridRoutes=[
- ['毒侵 · 直伤与持续伤害',[2,33,7,0,3,1,8]],
- ['病毒火 · 混合输出',[2,7,43,1,0,3,10,9,8]],
- ['腐蚀冰 · 高上限',[2,33,7,43,0,3,1,10,9,8]],
- ['过载 · 依赖战甲配合',[2,33,7,43,0,1,3,10,9,8]],
- ['腐蚀爆炸 · 清图',[2,33,7,43,0,3,1,10,8]]
-]
-function routesFor(key,t,good,pick){
- if(key==='torid'&&styleKey==='auto')return toridRoutes
- if(key==='akarius'&&styleKey==='auto')return [['范围清场 · 弹药续航',[32,2,3,1,0,4]],['外部供弹 · 复合元素',[2,33,1,3,0,5]]]
- const first=({auto:'推荐路线',crit:'暴击输出',status:'异常触发',heavy:'重击爆发',light:'连击轻击'})[styleKey]
- const generic=[first,[...new Set([pick,...good,...(t===4?[3,0,5]:[3,4,5])])]]
- if(['laetum','phenmor','felarx'].includes(key)&&styleKey==='auto')return [['灵化 · 非暴击进化',[2,4,3,33,5,7]]]
- return [generic]
-}
-function rollHelp(b,t,good,pick,bad){
- const sentinel=weapons[weapon][3]==='sentinel',melee=t===4
- const neg=bad===0?'负暴击几率，仅用于非暴击进化':sentinel?'非目标派系伤害':melee?'滑行攻击暴击率（不用滑砍时）':'变焦（不依赖高倍率瞄准时）'
- const ok=sentinel?'仅在不打对应派系时考虑负派系。':melee?'不用处决时可考虑负处决伤害。依赖连击时避开负连击时间。':weapon==='torid'?'弹药上限、非目标派系伤害。灵化为主时可酌情接受负投射物速度、弹匣或装填，普通形态充能仍会受影响。':weapon==='akarius'?'有弹药补给时再考虑负弹药上限。尽量保留弹匣与装填速度。':'弹药有余量时可选负弹药上限，后坐力容易控制时可接受增加后坐力。'
- const routes=routesFor(weapon,t,good,pick)
- const choices=originals.filter(x=>hasRiven(x)&&x.key===weapon&&baseModes[x.id]).filter((x,i,a)=>a.findIndex(v=>v.id===x.id)===i)
- return `<section class="rollhelp"><div class="between"><h3>紫卡洗卡词条推荐</h3>${b?`<button class="link" data-build="${originals.indexOf(b)}">查看 ${esc(b.title)} 配卡 ↗</button>`:''}</div>
- <details open><summary>基础面板 · 未装 MOD，未计进化加成</summary>
- ${choices.length>1?`<select id="baseVariant" aria-label="查看型号面板">${choices.map(x=>`<option value="${x.id}" ${x.id===b?.id?'selected':''}>${esc(x.title)}</option>`).join('')}</select>`:''}
- <div id="baseStats">${panelStats(b,t)}</div></details>
- <div class="routebox"><div class="between"><b>按流派洗卡</b><small>${routes===toridRoutes?'按所给 Warframe Rabbit 截图整理':'本站系列建议'} · 每张仅选一个融合词条</small></div>
- <div class="actions">${routes.map(([label],i)=>`<button class="soft" data-route="${i}" aria-pressed="${!i}">${label}</button>`).join('')}</div>
- ${routes.map(([,ids],i)=>`<div class="route" ${i?'hidden':''}><b>正面优先级</b> ${ids.filter(j=>bounds(j,t,mode)).map(j=>`<span class="${j>=spliceStart?'purple':''}">${statName(j,t)}${j>=spliceStart?'（融合）':''}</span>`).join(' <small>›</small> ')}</div>`).join('')}
- ${mode.endsWith('1')?`<p><b>推荐负面</b> ${neg}</p><p><b>可接受负面</b> ${ok}</p>`:'<p>当前组合没有负面词条。</p>'}</div>
- <div class="actions">${b?'<button class="soft" data-rollboard>查看 WFSim 前三用词</button>':''}<button class="soft" data-rollmarket>对比 WM 挂单价差</button></div>
- <div id="rollboard"></div><div id="rollmarket"></div></section>`
-}
-function median(vals){
- const a=[...vals].sort((x,y)=>x-y)
- return (a[(a.length-1)>>1]+a[a.length>>1])/2
-}
-function priceInfo(data,t,m){
- const sample=data.rows.filter(x=>x.mode===m)
- const deltas=[]
- for(const key of new Set(sample.flatMap(x=>x.tags))){
-   const id=trait(key.slice(1))
-   if(id<0)continue
-   const a=[],b=[]
-   for(const x of sample)(x.tags.includes(key)?a:b).push(x.price)
-   if(a.length<3||b.length<3)continue
-   const from=median(b),to=median(a)
-   deltas.push({name:(key[0]==='+'?'正面 · ':'负面 · ')+statName(id,t),count:a.length,to,from,d:to-from})
- }
- return `<p>WM · PC 满级 ${m} · ${sample.length} 条 · ${new Date(data.at).toLocaleTimeString()}</p><small>按一口价升序取前 100 条，再筛满级和组合。两组各至少 3 条，比较含该词条与不含该词条的挂牌中位数。样本偏向低价，未控制其他词条，不能视作成交价或单词条收益。</small>`+(deltas.length?`<div class="scroll"><table><thead><tr><th>词条</th><th>有 / 无样本</th><th>含词条</th><th>不含</th><th>差额</th></tr></thead><tbody>${deltas.sort((x,y)=>y.d-x.d).map(x=>`<tr><td>${x.name}</td><td>${x.count} / ${sample.length-x.count}</td><td>${x.to}p</td><td>${x.from}p</td><td>${x.d>0?'+':''}${x.d}p</td></tr>`).join('')}</tbody></table></div>`:'<p>可比较挂单不足，暂不估算价差。</p>')
-}
 document.addEventListener('change',e=>{
- if(e.target.id==='baseVariant')$('#baseStats').innerHTML=panelStats(equipIndex.get(e.target.value),weapons[weapon][2])
+ if(e.target.id==='baseVariant'){variantSelection.set(weapon,e.target.value);rivenPanel()}
 })
 document.addEventListener('click',async e=>{
  const btn=e.target.closest('button')
  if(!btn)return
  const a=btn.dataset
  if('route'in a){
-   document.querySelectorAll('[data-route]').forEach(x=>x.setAttribute('aria-pressed',String(btn===x)))
-   document.querySelectorAll('.route').forEach((x,i)=>x.hidden=i!==+a.route)
+   routeSelection.set(weapon+'_'+styleKey,+a.route)
+   rivenPanel()
+   return
  }
+ if(btn.matches('.jump-roll'))$('#rollRanges').scrollIntoView()
  const wm='rollmarket'in a
  if(!wm&&!('rollboard'in a))return
  const root=$(wm?'#rollmarket':'#rollboard'),t=weapons[weapon][2],m=mode
- const b=originals.find(x=>x.key===weapon&&hasRiven(x))
+ const b=originals.find(x=>x.key===weapon&&x.id===variantSelection.get(weapon))||originals.find(x=>x.key===weapon&&hasRiven(x))
  if(!live){root.textContent='请双击启动工具.vbs 使用实时查询。';return}
  root.textContent='正在查询…';btn.disabled=true
  try{
@@ -378,7 +334,8 @@ document.addEventListener('click',async e=>{
    if(res.status===404&&wm){root.textContent='此服务版本较旧，关闭旧启动窗口并重新双击「启动工具.vbs」即可查询价差。';return}
    if(!res.ok)throw Error()
    const data=await res.json()
-   if(wm)root.innerHTML=priceInfo(data,t,m)
+   if(!root.isConnected)return
+   if(wm){rollPrices.set(weapon,data);root.innerHTML=priceInfo(data,t,m);$('#panel').onprices()}
    else root.innerHTML=`<p>${esc(b.title)} · ${rulerKeys.get(defaultRule)} · ${sourceLink(b)}</p>`+(data.rows.map((r,i)=>`<p>#${i+1} · ${r.score.toFixed(2)} KPM　${esc(simNote(r,b).split('\n')[0])}　<small>${esc(r.measured_by)}</small></p>`).join('')||'暂无对应榜单。')
  }catch{root.textContent='当前无法读取，稍后可重试。'}finally{btn.disabled=false}
 })

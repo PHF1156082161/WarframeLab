@@ -126,3 +126,79 @@ function splicePick(key,style){
   const opts=spliceOptions(key,style),id=opts[0].id
   return [id,spliceWhy[id]||'按当前武器类型与面板给出的通用建议，可按实际配卡切换融合词条。']
 }
+
+// 词条编号与 stats 共用。每条路线同时定义正面顺序和负面风险，供分析、识别与编辑共用。
+const rollStyles={auto:'默认推荐',crit:'暴击流',status:'触发流',light:'轻击流',heavy:'重击流'}
+const rollGuides={
+ boar:[
+  ['主要模式 · 实弹',[2,3,1,4,7,8,0],[29,30,31,17,16],[11,12,13,27],[2,1,4,0],'多重与基伤接近。减冲击可调整物理权重，需保留冲击触发时慎选。',0],
+  ['仲裁 · 实弹',[2,5,45,4,1,3],[29,30,31,17,16,13,12],[11],[2,5,4,6],'爆炸为融合项。备弹和装填有补给或技能支持时才适合作负面。',0],
+  ['灵化模式 · 射线',[2,3,1,7,8,4,0],[29,30,31,17,16],[11,12,13,27],[2,1,4,0],'灵化以火焰为基础。物理负面仍影响普通形态充能，负 C 系伤害仅限非目标阵营。',1]
+ ],
+ torid:[
+  ['毒侵 · 直伤与持续伤害',[2,33,7,0,3,1,8]],
+  ['病毒火 · 混合输出',[2,7,43,1,0,3,10,9,8]],
+  ['腐蚀冰 · 高上限',[2,33,7,43,0,3,1,10,9,8]],
+  ['过载 · 依赖战甲配合',[2,33,7,43,0,1,3,10,9,8]],
+  ['腐蚀爆炸 · 清图',[2,33,7,43,0,3,1,10,8]]
+ ],
+ akarius:[
+  ['范围清场 · 弹药续航',[32,2,3,1,0,4],[17],[16],[2,1,11,12,13],'保留弹匣和装填。弹药效率可减少换弹频率。'],
+  ['外部供弹 · 复合元素',[2,33,1,3,0,5],[17],[16,13],[2,1,11,12],'已有稳定补给时可接受负备弹。']
+ ]
+}
+// 交易偏好与可量化挂牌差额分开。这里只记录有独立依据的系列风险。
+const tradeCautions={
+ torid:{
+  14:'负投射物速度（负弹速）会拖慢普通形态的弹丸，远距离直击充能更难。部分买家会避开这类卡，转手风险高。自用可结合负值幅度和弹速补偿判断。'
+ }
+}
+function rollPlan(key,style='auto',index=0,t=weapons[key][2],group=weapons[key][3]){
+ const melee=t===4,pet=group==='sentinel',auto=style==='auto'
+ const allowed=(i,n=false)=>!(pet&&[13,16,17].includes(i))&&!!bounds(i,t,'3+1',n)&&(i<spliceStart||ingredients(i,t,group).length>0)
+ const def=advice(key)
+ const profiles=melee?{
+  light:[[1,18,4,0,3,5],'连击轻击优先范围与攻速，留意连击持续时间。'],
+  heavy:[[1,0,19,3,38,4],'重击优先双暴，初始连击需结合起始倍率门槛。']
+ }:{
+  crit:[[2,1,0,3,4,7,8],'暴击输出优先多重与双暴，有外部暴率增益时可补射速。'],
+  status:[[2,5,4,7,8,3],'多重与射速增加异常施加频率，避免负触发时间。']
+ }
+ const [priority,note]=profiles[style]||[def.good,def.note]
+ const noncrit=auto&&def.bad===0
+ const status=style==='status'||auto&&priority.includes(5)
+ const heavy=style==='heavy'||auto&&priority.includes(19)
+ const danger=noncrit?[2,4]:melee?(heavy?[1,0]:[1,18,4,20,23]):status?[2,5,4,6]:[2,1,0,4]
+ const goodNeg=noncrit?[0,17]:melee?[24]:pet?[28]:[17]
+ const okNeg=melee?[25]:pet?[26,27]:key==='torid'?[13,16,11,12]:[16,13]
+ const trade=tradeCautions[key]||{}
+ const generic=[rollStyles[style],noncrit?[2,4,3,33,5,7]:[...priority,...(melee?[3,0,5]:[3,4,5,7,8])]]
+ if(noncrit)generic[0]='灵化 · 非暴击进化'
+ const raw=auto&&rollGuides[key]||[generic]
+ const routes=raw.map(([label,ids,good=goodNeg,ok=okNeg,fatal=danger,hint=note,attack=0])=>{
+   const pos=[...new Set(ids)].filter(i=>allowed(i))
+   const used=new Set()
+   function groupNeg(list){
+     const a=list.filter(i=>allowed(i,true)&&!used.has(i))
+     a.forEach(i=>used.add(i))
+     return a
+   }
+   const risk=groupNeg([...Object.keys(trade).map(Number),...fatal]),safe=groupNeg(good),accept=groupNeg(ok)
+   return {label,pos,safe,accept,risk,hint,attack}
+ })
+ const route=routes[index]||routes[0]
+ const fusionIds=[...new Set([...route.pos,splicePick(key,style)[0],...spliceOptions(key,style).map(x=>x.id),...stats.keys()])].filter(i=>i>=spliceStart&&allowed(i))
+ const negLabel=i=>route.safe.includes(i)?'推荐负':route.risk.includes(i)?'致命负':route.accept.includes(i)?'可接受负':'普通负'
+ const all=Array.from(stats.keys())
+ const positives=[...new Set([...route.pos,...fusionIds.slice(0,1),...all])].filter(i=>allowed(i))
+ const negatives=[...route.safe,...route.accept,...all.filter(i=>allowed(i,true)&&!route.safe.includes(i)&&!route.accept.includes(i)&&!route.risk.includes(i)),...route.risk]
+ const rank=i=>route.pos.indexOf(i)+1
+ return {key,trade,routes,route,positives,negatives,negLabel,rank,fusionIds}
+}
+function rollPosition(i,n,v,t,m){
+ const range=bounds(i,t,m,!!n)
+ if(!range||!Number.isFinite(v))return '待核对'
+ const [a,b]=range.pair,x=(v-a)/(b-a)
+ return x<0||x>1?'超界':Math.round(100*(n?1-x:x))+'%'
+}
+

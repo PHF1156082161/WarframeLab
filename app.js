@@ -148,7 +148,9 @@ function commit(next){
   try{localStorage[planKey()]=JSON.stringify(next);builds.splice(guideCount,builds.length,...next);return true}
   catch{alert('浏览器无法保存，请允许本地存储或导出方案。');return false}
 }
+const liteEdition=document.documentElement.dataset.edition==='lite'
 function cardImage(s){
+  if(liteEdition)return MODIMG[s]||modDB[s].img||''
   if(!modDB[s].p&&modDB[s].img&&!['primary_deadhead','secondary_irradiate','primary_compression','primary_crux','secondary_enervate'].includes(s))return modDB[s].img
   return 'assets/mod_'+s+'.webp'
 }
@@ -164,6 +166,7 @@ addEventListener('error',event=>{
   if(img&&img.tagName==='IMG'&&img.dataset&&img.dataset.fb&&img.src!==img.dataset.fb){
     const url=img.dataset.fb
     delete img.dataset.fb
+    event.stopPropagation()
     img.src=url
   }
 },true)
@@ -171,7 +174,7 @@ function modFace(s){
   if(s==='own_riven')return rivenFace(draft||shown||builds[current])
   if(!s)return '<p>此槽未安装卡片</p>'
   const m=modDB[s],[cn,en,rank]=items[s]
-  return `<div class="face">${noWikiArt.has(s)?`<small>维基暂无卡面</small>`:`<img alt="${esc(cn)}" src="${cardImage(s)}"${cardFallback(s)}>`}<div><small>${esc(compat[m.kind]||m.kind)} · ${rank} 级</small>
+  return `<div class="face">${!cardImage(s)||noWikiArt.has(s)?`<small>暂无可用卡面</small>`:`<img alt="${esc(cn)}" src="${cardImage(s)}"${cardFallback(s)}>`}<div><small>${esc(compat[m.kind]||m.kind)} · ${rank} 级</small>
     <h3>${esc(cn)}</h3><small>${esc(en)}</small><p>${esc(m.desc)}</p>
     ${m.p?`<div class="spec">${polarities[m.p]}　${m.cost<0?'提供容量':'消耗'} ${Math.abs(m.cost)} → 匹配 ${Math.abs(costFor(s))}</div>`:''}
     <div class="faceActions">${draft||m.unlisted?'':`<button data-item="${s}" class="link">市场查价 ${icon('market',16)}</button>`}${link('https://warframe.huijiwiki.com/wiki/'+encodeURIComponent(en.replaceAll(' ','_')),'中文维基')}${link('https://wiki.warframe.com/w/'+encodeURIComponent(en.replaceAll(' ','_')),'英文维基')}</div>
@@ -182,7 +185,7 @@ function socket(b,n){
   let content='＋'
   if(s==='own_riven'){content=`<span class="purple">${b.riven.mode} 紫卡</span><small>9 ${symbols[b.riven.pol]}</small>`}
   else if(m){
-    const img=noWikiArt.has(s)?``:`<img src="${cardImage(s)}" alt=""${cardFallback(s)}>`
+    const img=!cardImage(s)||noWikiArt.has(s)?``:`<img src="${cardImage(s)}" alt=""${cardFallback(s)}>`
     content=`${img}<span class="modtitle">${esc(items[s][0])}</span>${m.p?`<small>${m.cost<0?'+':''}${Math.abs(costFor(s))} ${symbols[m.p]}</small>`:''}`
   }
   return `<button class="socket ${n===activeSlot?'picked':''}" data-slot="${n}" aria-label="${caption} ${s?esc(items[s][0]):'空槽'}"><span class="pos">${caption}</span>${content}</button>`
@@ -248,7 +251,7 @@ function choices(){
   $('#rivenChoice').innerHTML=hasRiven(draft)&&activeSlot<8?'<button class="soft purple" data-custom>＋ 自选紫卡词条</button>':''
   $('#editing').textContent=labelSlot(draft,activeSlot)+' 槽'
   document.querySelectorAll('[data-swap]').forEach(el=>el.disabled=activeSlot>=8||activeSlot+(+el.dataset.swap)<0||activeSlot+(+el.dataset.swap)>7)
-  $('#pool').innerHTML=Object.keys(modDB).filter(k=>k!=='own_riven'&&usable(draft,activeSlot,k)&&match($('#findmod').value,items[k][0],items[k][1],modDB[k].desc)).map(k=>`<button data-install="${k}" title="${esc(modDB[k].desc)}">${noWikiArt.has(k)?``:`<img loading="lazy" src="${cardImage(k)}" alt=""${cardFallback(k)}>`}${esc(items[k][0])}</button>`).join('')||'没有符合此槽位的卡片'
+  $('#pool').innerHTML=Object.keys(modDB).filter(k=>k!=='own_riven'&&usable(draft,activeSlot,k)&&match($('#findmod').value,items[k][0],items[k][1],modDB[k].desc)).map(k=>`<button data-install="${k}" title="${esc(modDB[k].desc)}">${!cardImage(k)||noWikiArt.has(k)?``:`<img loading="lazy" src="${cardImage(k)}" alt=""${cardFallback(k)}>`}${esc(items[k][0])}</button>`).join('')||'没有符合此槽位的卡片'
 }
 function changeDraft(value,swap){
   if(swap){
@@ -310,7 +313,7 @@ function lookupPage(){
   const input=$('#query'),menu=$('#options')
   if(r){$('#panel').insertAdjacentHTML('beforebegin','<div id="ocrBox"></div>');window.RivenOCR&&RivenOCR.mount($('#ocrBox'))}
   const catalog=r?weapons:items
-  const quick=r?['torid','akarius','glaive','nataruk','laetum','burston','ocucor','nikana','felarx']:['wisp_prime_set','glaive_prime_set','arcane_energize','galvanized_chamber','mesa_prime_set','primed_continuity']
+  const quick=r?['boar','torid','akarius','glaive','nataruk','laetum','burston','ocucor','nikana','felarx']:['wisp_prime_set','glaive_prime_set','arcane_energize','galvanized_chamber','mesa_prime_set','primed_continuity']
   const show=()=>{
     const term=input.value.trim(),v=term
     const entries=term&&r?weaponMatches(term).slice(0,60):term?marketKeys.filter(k=>match(v,k,...catalog[k].slice(0,2),equipIndex.get(k.replace(/_set$/,''))?.title||'',templates.get(k.replace(/_set$/,''))?.alias||'')).sort((a,b)=>Number(norm(catalog[b][0])===norm(v))-Number(norm(catalog[a][0])===norm(v))).slice(0,60):quick
@@ -332,31 +335,19 @@ function ammoBox(t){
 }
 function rivenPanel(){
   const [name,en,t,g]=weapons[weapon]
-  const profiles=t===4?{
-    light:[[1,18,4],24,'轻击以范围、暴伤、攻速为主，已有攻速增益可补元素。避免负连击时间。'],
-    heavy:[[1,0,19],24,'重击优先双暴。初始连击只在跨越倍率门槛时有明显收益，先核对其他起始连击来源。']
-  }:{
-    crit:[[2,1,0],17,'暴击路线以多重和双暴为主。有外部暴率增益时可用射速补充输出。'],
-    status:[[2,5,4],17,'多重和射速增加施加异常的频率，可根据元素排列改选元素伤害。避免负触发时间。']
-  }
-  const custom=profiles[styleKey]
-  let {good,bad,note}=advice(weapon)
-  if(custom){
-    ;[good,bad,note]=custom
-    if(g==='sentinel'&&bad===17){bad=28;note+=' 负 Infested 仅适合其他阵营任务。'}
-  }
+  const profiles=t===4?['auto','light','heavy']:['auto','crit','status']
+  const plan=currentPlan(),{route,fusionIds}=plan,marketNotes=negativeMarketNotes(plan,mode)
   const memoKey=weapon+'_'+mode
   const measurements=rivenInput.get(memoKey)||{}
-
-  const b=originals.find(b=>b.key===weapon&&hasRiven(b))
-  let rows=[],rec=good.slice(0,+mode[0]-1)
-  const fuseOpts=spliceOptions(weapon,styleKey)
-  const [pickDefault,pickDefaultNote]=splicePick(weapon,styleKey)
-  const stored=fusionPick.get(weapon)
-  const pick=fuseOpts.some(o=>o.id===stored)?stored:pickDefault
-  const pickNote=(pick===pickDefault?pickDefaultNote:(fuseOpts.find(o=>o.id===pick)||{}).note)||''
-  const order=(typeof routesFor==='function'?routesFor(weapon,t,good,pick)[0][1]:[]).filter(i=>i<spliceStart||i===pick)
-  const keys=[...new Set([...order,pick,...rec,...(mode.endsWith('1')?[bad]:[]),...stats.keys()])]
+  const choices=equips.filter(x=>x.key===weapon&&hasRiven(x)&&baseModes[x.id])
+  const b=originals.find(x=>x.key===weapon&&x.id===variantSelection.get(weapon))||
+    originals.find(x=>x.key===weapon&&x.id===choices[0]?.id)||originals.find(x=>x.key===weapon&&hasRiven(x))
+  const savedPick=fusionPick.get(weapon)
+  const pick=fusionIds.includes(savedPick)?savedPick:fusionIds[0]
+  const [defaultId,defaultNote]=splicePick(weapon,styleKey)
+  const pickNote=pick===defaultId?defaultNote:elementNote[pick]||spliceWhy[pick]||''
+  const keys=[...new Set([...route.pos,pick,...route.safe,...route.accept,...plan.positives,...plan.negatives])]
+  const rows=[]
   for(const i of keys){
     if(g==='sentinel'&&[13,16,17].includes(i))continue
     const fused=i>=spliceStart
@@ -364,22 +355,37 @@ function rivenPanel(){
     if(fused&&!recipes.length)continue
     const pos=bounds(i,t,mode),neg=bounds(i,t,mode,true)
     if(!pos&&!neg)continue
-    const cell=(a,n)=>a?`<td><label class="measure ${n?'negative':''}"><span>${a.label}</span><input aria-label="${statName(i,t)}${n?'负面':'正面'}实测" data-measure="${i},${n}" type="number" step="any" placeholder="实测" value="${measurements[i+','+n]??''}"><output></output></label></td>`:'<td>—</td>'
-    rows.push(`<tr><th>${statName(i,t)}${fused?'<b class="fusion">融合</b>':rec.includes(i)?'<b>优先</b>':i===bad&&neg?'<b class="minus">可负</b>':''}${fused?'<small class="recipe">'+recipes.join('<br>或 ')+'</small>':''}</th>${cell(pos,0)}${mode.endsWith('1')?cell(neg,1):''}</tr>`)
+    const cell=(a,n)=>a?`<td><label class="measure ${n?'negative':''}"><span>${n?rollTag(plan,i,true):''}${a.label}${n?marketNotes.get(i)||'':''}</span><input aria-label="${statName(i,t)}${n?'负面':'正面'}实测" data-measure="${i},${n}" type="number" step="any" placeholder="实测" value="${measurements[i+','+n]??''}"><output></output></label></td>`:'<td>—</td>'
+    rows.push(`<tr data-stat="${i}"><th>${plan.rank(i)?rollTag(plan,i,false):''}${i===3?'基础伤害':statName(i,t)}${fused?'<b class="fusion">融合</b>':''}${fused?'<small class="recipe">'+recipes.join('<br>或 ')+'</small>':''}</th>${cell(pos,0)}${mode.endsWith('1')?cell(neg,1):''}</tr>`)
   }
-  $('#panel').innerHTML=`<section class="box rbox"><div class="between"><div><small>${types[t]} · ${esc(en)} ${g==='sentinel'?' · 同伴':''}</small><h2>${esc(name)} <span>裂罅 MOD</span></h2></div><div class="rbox-tools"><button class="soft" data-ocr>上传截图识别</button>${link('https://warframe.market/auctions/search?sort_by=price_asc&type=riven&weapon_url_name='+weapon,'查看紫卡挂单')}</div></div>
-  <div class="recs">${b?equipmentImage(b):''}<div><div class="pills"><select id="profile" aria-label="推荐流派">${Object.keys({auto:1,...profiles}).map(k=>`<option value="${k}" ${k===styleKey?'selected':''}>${({auto:'默认推荐',crit:'暴击流',status:'触发流',light:'轻击流',heavy:'重击流'})[k]}</option>`).join('')}</select><label class="fusepick">融合 <select id="fusion" aria-label="融合词条">${fuseOpts.map(o=>`<option value="${o.id}" ${o.id===pick?'selected':''}>${statName(o.id,t)}</option>`).join('')}</select></label>${rec.map(i=>' <strong>+ '+statName(i,t)+'</strong>').join('')}${mode.endsWith('1')?`<strong class="minus">− ${statName(bad,t)}</strong>`:''}</div><p>${note}${!b&&!custom?'（通用建议）':''}</p></div></div>
+  $('#panel').innerHTML=`<section class="box rbox"><div class="between"><div><small>${types[t]} · ${esc(en)} ${g==='sentinel'?' · 同伴':''}</small><h2>${esc(name)} <span>裂罅 MOD</span></h2></div>
+  <div class="rbox-tools"><select id="profile" aria-label="推荐流派">${profiles.map(k=>`<option value="${k}" ${k===styleKey?'selected':''}>${rollStyles[k]}</option>`).join('')}</select>${link('https://warframe.market/auctions/search?sort_by=price_asc&type=riven&weapon_url_name='+weapon,'查看紫卡挂单')}</div></div>
   <div class="between controls"><div class="switch">${Object.keys(layouts).map(s=>`<button data-mode="${s}" class="${s===mode?'on':''}">${s}</button>`).join('')}</div>
   <span class="maxrank">满级紫卡 · 8 级</span></div>
-  <div class="splice-note"><strong>推荐融合 · ${statName(pick,t)}　${bounds(pick,t,mode).label}</strong><div>${ingredients(pick,t,g).map(pair=>pair.map(j=>statName(j,t)).join(' ＋ ')).join('　或　')}</div><p>${pickNote} 其他可选融合：${fuseOpts.filter(o=>o.id!==pick).map(o=>statName(o.id,t)).join('、')}。若不融合，可改选普通词条「${statName(good[+mode[0]-1],t)}」。</p></div>
+  <div id="rollRead">${rollReport(plan,t,mode,measurements)}</div>
+  ${rollHelp(b,t,plan,choices)}
+  <div class="between" id="rollRanges"><h3>紫卡词条 · ${route.label}</h3><label class="fusepick">融合 <select id="fusion" aria-label="融合词条">${fusionIds.map(i=>`<option value="${i}" ${i===pick?'selected':''}>${statName(i,t)}</option>`).join('')}</select></label></div>
+  <div class="splice-note"><strong>${pick===fusionIds[0]?'推荐融合':'所选融合'} · ${statName(pick,t)}　${bounds(pick,t,mode).label}</strong><div>${ingredients(pick,t,g).map(pair=>pair.map(j=>statName(j,t)).join(' ＋ ')).join('　或　')}</div><p>${pickNote} 每张卡最多选一个融合词条。</p></div>
   ${pick===32?ammoBox(t):''}
-  ${rollHelp(b,t,good,pick,bad)}
-  <p>输入面板数字查看区间位置，百分比无需输入 %。负值请带负号。越接近 100%，正面越强或负面越轻。</p>
+  <div class="between"><p>数值保留负号，百分比无需输入 %。越接近 100%，正面越强或负面越轻。</p><button class="soft" id="toReport">查看本卡分析 ↑</button></div>
   <div class="scroll"><table><thead><tr><th>词条</th><th>正面范围</th>${mode.endsWith('1')?'<th>负面范围</th>':''}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
   <p>* 物理伤害词条受武器伤害构成限制。表内为类别范围，具体可洗词条以游戏为准。重击暴率与弓类射速的额外倍率不计入面板。初始连击显示理论值。</p>
   <details><summary>计算说明</summary><p>满级基值 × 1.2 × 组合系数 × 0.9 至 1.1。当前正面系数 ${layouts[mode][0]}，负面系数 ${layouts[mode][1]}。派系伤害另加 1 后显示为倍率。后坐力为反向词条。按显示区间线性计算位置，非市场估价。融合需在同一张紫卡上凑齐一组原料，消耗两个词条，得到一个正面融合词条和一个随机词条。表内给出理论区间，不预测本次融合的具体结果。${link('https://wiki.warframe.com/w/Riven_Mods','查看基值表')}</p></details></section>`
+  $('#toReport').onclick=()=>{
+    if(!$('#rollRead').firstElementChild)return toast('请先输入实测数值或上传卡面')
+    $('#rollRead').scrollIntoView({block:'center'})
+  }
   $('#profile').onchange=e=>{styleKey=e.target.value;rivenPanel()}
   $('#fusion').onchange=e=>{fusionPick.set(weapon,+e.target.value);rivenPanel()}
+  $('#panel').onprices=()=>{
+    const notes=negativeMarketNotes(plan,mode)
+    for(const el of document.querySelectorAll('.measure.negative input')){
+      const span=el.previousElementSibling
+      span.querySelector('.market-note')?.remove()
+      span.insertAdjacentHTML('beforeend',notes.get(parseInt(el.dataset.measure,10))||'')
+    }
+    $('#rollRead').innerHTML=rollReport(plan,t,mode,measurements)
+  }
   const ammoCalc=()=>{
     const eff=$('#ammoEff'),mag=$('#ammoMag'),out=$('#ammoOut')
     if(!eff||!out)return
@@ -394,11 +400,15 @@ function rivenPanel(){
     if(!el.dataset.measure)return
     measurements[el.dataset.measure]=el.value;rivenInput.set(memoKey,measurements)
     const [i,n]=el.dataset.measure.split(',').map(Number)
-    const [a,b]=bounds(i,t,mode,!!n).pair
-    const value=(el.valueAsNumber-a)/(b-a)
-    el.nextElementSibling.textContent=!el.value?'':value<0||value>1?'超界':Math.round(100*(n?1-value:value))+'%'
+    el.nextElementSibling.textContent=el.value?rollPosition(i,n,el.valueAsNumber,t,mode):''
+    const read=$('#rollRead'),y=el.getBoundingClientRect().top
+    read.innerHTML=rollReport(plan,t,mode,measurements)
+    if(read.getBoundingClientRect().top<0)window.scrollBy(0,el.getBoundingClientRect().top-y)
   }
-  for(const el of document.querySelectorAll('[data-measure]'))if(el.value)el.dispatchEvent(new Event('input',{bubbles:true}))
+  for(const el of document.querySelectorAll('[data-measure]'))if(el.value){
+    const [i,n]=el.dataset.measure.split(',').map(Number)
+    el.nextElementSibling.textContent=rollPosition(i,n,el.valueAsNumber,t,mode)
+  }
 }
 async function marketPanel(){
   const version=++orderVersion,k=market,[title,en,max]=items[k]
@@ -434,7 +444,7 @@ document.addEventListener('click',e=>{
     el.textContent=full?'收起卡面':'展开全部卡面'
     for(const btn of document.querySelectorAll('[data-slot]')){
       const n=+btn.dataset.slot,b=draft||shown||builds[current],k=positions(b)[n]
-      if(!k||k==='own_riven'||!modDB[k].p||noWikiArt.has(k))continue
+      if(!k||k==='own_riven'||!modDB[k].p||noWikiArt.has(k)||!cardImage(k))continue
       if(full)btn.innerHTML='<span class="pos">'+labelSlot(b,n)+'</span><img alt="'+esc(items[k][0])+'" src="'+cardImage(k)+'"'+cardFallback(k)+'><small>'+Math.abs(costFor(k))+' '+symbols[modDB[k].p]+'</small>'
       else btn.outerHTML=socket(b,n)
     }
