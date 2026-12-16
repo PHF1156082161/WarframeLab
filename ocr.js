@@ -51,9 +51,9 @@ async function engine() {
 }
 
 // ---------- 预处理 ----------
-async function prepare(file) {
+async function prepare(file, maxDim = 2600) {
   const bmp = await createImageBitmap(file)
-  const scale = Math.min(3, 2600 / Math.max(bmp.width,bmp.height), Math.max(1, 1100 / bmp.width))
+  const scale = Math.min(3, maxDim / Math.max(bmp.width,bmp.height), Math.max(1, 1100 / bmp.width))
   const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale)
   const gray = document.createElement('canvas')
   gray.width = w; gray.height = h
@@ -415,7 +415,7 @@ function mount(el) {
     if(f?.type.startsWith('image/'))scan(f)
   }
 }
-window.RivenOCR = { mount, open, scan }
+window.RivenOCR = { mount, open, scan, engine, prepare }
 document.addEventListener('click', e => {
   if (e.target.closest('[data-ocr]')) { e.preventDefault(); open() }
 })

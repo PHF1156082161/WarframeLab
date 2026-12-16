@@ -233,7 +233,7 @@ function editor(){
    <input id="theme" aria-label="方案名称" maxlength="40" placeholder="方案名称" value="${esc(draft.theme)}">
    <input id="author" aria-label="作者昵称" maxlength="24" placeholder="作者昵称" value="${esc(draft.author)}"></div>
    <div id="board">${board(draft)}</div>
-   <div class="fields"><b id="editing"></b><input id="findmod" placeholder="搜索可用 MOD / 赋能" aria-label="搜索可用卡"><button class="soft" data-remove>卸下</button><button class="soft" data-swap="-1">前移</button><button class="soft" data-swap="1">后移</button></div>
+   <div class="fields"><b id="editing"></b><input id="findmod" placeholder="搜索可用 MOD / 赋能" aria-label="搜索可用卡"><button class="soft" data-scan>截图识别</button><button class="soft" data-remove>卸下</button><button class="soft" data-swap="-1">前移</button><button class="soft" data-swap="1">后移</button></div>
    <div id="rivenChoice"></div><div id="pool"></div><textarea id="notes" aria-label="使用建议" maxlength="1600" placeholder="记录使用方法或替换建议">${esc(draft.note)}</textarea>
    <div class="actions"><button class="primary" data-saveplan>保存到我的配卡</button><button class="soft" data-close>取消</button><span role="alert" id="warning"></span></div></div>`)
   $('#equipSearch').oninput=e=>filterChoices($('#equip'),e.target.value,draft.id)
@@ -245,6 +245,7 @@ function editor(){
     activeSlot=0;editor()
   }
   $('#findmod').oninput=choices
+  $('[data-scan]').onclick=()=>window.BuildScan&&BuildScan.open()
   choices()
 }
 function choices(){

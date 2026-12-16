@@ -117,7 +117,7 @@ const server = http.createServer(async (req,res)=>{
     const html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8')
     return send(200,html.replace('<html ',`<html data-edition="${edition}"${desktop?' data-desktop="1"':''} `),types['.html'])
   }
-  if(/^\/(style\.css|(?:app|version|catalog|builds|riven|rules|roster|social|guide|ocr|zh)\.js|assets\/[a-z0-9_]+\.(?:webp|svg)|assets\/tesseract\/(?:[a-z0-9_.\/-]+))$/.test(route)){
+  if(/^\/(style\.css|(?:app|version|catalog|builds|riven|rules|roster|social|guide|ocr|buildscan|zh)\.js|assets\/[a-z0-9_]+\.(?:webp|svg)|assets\/tesseract\/(?:[a-z0-9_.\/-]+))$/.test(route)){
     fs.readFile(path.join(__dirname,route),(err,body)=>err?send(404,'Not found'):send(200,body,types[path.extname(route)]))
     return
   }
@@ -164,7 +164,7 @@ const server = http.createServer(async (req,res)=>{
 // Probe a running copy before opening it. An unrelated listener must never receive a browser launch.
 const crypto=require('node:crypto')
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex')
-const fingerprint=hash(Buffer.concat(['server.cjs','community.cjs','rules.js','app.js','guide.js','ocr.js','social.js','roster.js','riven.js','catalog.js','builds.js','version.js','index.html','style.css'].map(f=>fs.readFileSync(path.join(__dirname,f))).concat(Buffer.from(edition))))
+const fingerprint=hash(Buffer.concat(['server.cjs','community.cjs','rules.js','app.js','guide.js','ocr.js','buildscan.js','social.js','roster.js','riven.js','catalog.js','builds.js','version.js','index.html','style.css'].map(f=>fs.readFileSync(path.join(__dirname,f))).concat(Buffer.from(edition))))
 function sameApp(port){
   return new Promise(resolve=>{
     const req=http.get({hostname:'127.0.0.1',port,path:'/version',timeout:1400},res=>{
