@@ -56,10 +56,28 @@ function candidates(b, extraTol) {
     const row = items[k]
     if (!row || !row[0]) continue
     const cn = clean(row[0])
-    // 名字越长允许的错字越多；短名字放宽就会把「私法·补给」认成「私法·军备」
-    list.push({ k, cn, en: clean(row[1] || ''), tol: (cn.length >= 8 ? 2 : 1) + extraTol })
+    // 名字越长允许的错字越多；三字以内的短名只认精确命中，否则「活力」会被错认成一堆同族卡
+    list.push({ k, cn, en: clean(row[1] || ''), tol: (cn.length >= 8 ? 2 : cn.length >= 5 ? 1 : 0) + extraTol })
   }
   return list
+}
+
+// 同族互斥：Prime / 暗影 / 执刑官 / 镀层 与它们的基础版在游戏里只能带一张
+const VARIANT_CN = /(prime|暗影|执刑官|镀层)/g
+const VARIANT_EN = /(primed|umbral|archon|galvanized)/g
+function familyKey(k) {
+  const row = items[k] || []
+  const cn = clean(row[0] || '').replace(VARIANT_CN, '')
+  if (cn.length >= 2) return 'cn:' + cn
+  return 'en:' + clean(row[1] || '').replace(VARIANT_EN, '')
+}
+// 同族里挑最可信的一张：先看是否直接命中，再看名字更长（更具体的版本），最后比分数
+function better(a, b) {
+  if (a.exact !== b.exact) return a.exact
+  const la = (items[a.k] && items[a.k][0] || '').length
+  const lb = (items[b.k] && items[b.k][0] || '').length
+  if (la !== lb) return la > lb
+  return a.score > b.score
 }
 
 function matchMods(lines, b, extraTol = 0) {
@@ -75,13 +93,18 @@ function matchMods(lines, b, extraTol = 0) {
       if (!score) continue
       score -= Math.max(0, L.length - c.cn.length - 10) * 2
       const prev = found.get(c.k)
-      if (prev) { if (score > prev.score) { prev.score = score; prev.index = index } }
+      if (prev) { if (score > prev.score) { prev.score = score; prev.index = index; prev.exact = score >= 1000 } }
       else found.set(c.k, { k: c.k, score, index, exact: score >= 1000 })
     }
   })
-  return [...found.values()]
-    .filter(x => x.score > 300)
-    .sort((a, b2) => a.index - b2.index || b2.score - a.score)
+  const kept = new Map()
+  for (const x of found.values()) {
+    if (x.score <= 300) continue
+    const fam = familyKey(x.k)
+    const prev = kept.get(fam)
+    if (!prev || better(x, prev)) kept.set(fam, x)
+  }
+  return [...kept.values()].sort((a, b2) => a.index - b2.index || b2.score - a.score)
 }
 
 function detectEquip(text) {
