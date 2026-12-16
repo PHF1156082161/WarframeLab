@@ -2,7 +2,8 @@ const fieldLabels=['榜单场景','怪物强度','操作难度']
 let activeRule=defaultRule,rankID='torid',generation=0,posts=[],mineOnly=false,allRules=false
 let rankRows=[],pendingPublish=null
 function librarybar(){
-  return `<div class="librarybar"><div class="switch">${[['guides','本站攻略',0],['rank','WFSim 榜单',2],['community','社区配卡',3],['mine','我的配卡 · '+(builds.length-guideCount),1]].map(([key,label,n])=>`<button class="${key===section?'on':''}" data-library="${n}">${label}</button>`).join('')}</div><div><button class="soft" data-import>导入方案</button> <button class="primary" data-create>＋ 新建配卡</button><input type="file" accept=".json" id="import" hidden></div></div>`
+  const entries=[['guides','本站攻略',0],['rank','WFSim 榜单',2],['community','社区配卡',3],['mine','我的配卡 · '+(builds.length-guideCount),1]].filter(([key])=>!(window.WF_LOCAL_ONLY&&key==='community'))
+  return `<div class="librarybar"><div class="switch">${entries.map(([key,label,n])=>`<button class="${key===section?'on':''}" data-library="${n}">${label}</button>`).join('')}</div><div><button class="soft" data-import>导入方案</button> <button class="primary" data-create>＋ 新建配卡</button><input type="file" accept=".json" id="import" hidden></div></div>`
 }
 function wireImport(){$('#import').onchange=e=>{importPlan(e.target.files[0]);e.target.value=''}}
 function equipmentImage(b){
@@ -100,6 +101,7 @@ function setRule(el){
   if(section==='rank')loadRanks();else{ $('#anyRule').checked=false;drawPosts() }
 }
 function hub(){
+  if(section==='community'&&window.WF_LOCAL_ONLY){section='guides';return library()}
   const rank=section==='rank'
   $('#main').innerHTML=`<section class="hero short"><div class="eyebrow">${rank?'WFSIM   /   TOP 3':'TENNO   /   COMMUNITY'}</div><h1>${rank?'WFSim 榜单':'社区配卡'}</h1>${searchBox(rank?'搜索武器名称，例：托里德、Akarius Prime':'搜索方案、装备、玩家或 MOD')}</section>
   ${librarybar()}<section class="hub"><div class="box"><div class="between">${rank?`<select id="rankSelect" aria-label="榜单武器">${optionsFor('',rankID,true)}</select><span id="wfsrc"></span>`:`<label><input id="anyRule" type="checkbox" ${allRules?'checked':''}> 所有条件</label><label><input id="onlyMine" type="checkbox" ${mineOnly?'checked':''}> 我发布的</label><select id="postOrder" aria-label="社区排序"><option value="popular">最多赞同</option><option value="time">最新发布</option></select><button data-refreshposts class="link">刷新社区</button>`}</div>
@@ -283,11 +285,11 @@ document.addEventListener('click',async e=>{
   if(!el)return
   const a=el.dataset
   try{
-    if('account'in a){pendingPublish=null;auth()}
+    if('account'in a){if(window.WF_LOCAL_ONLY)return toast('登录 / 注册暂未开放');pendingPublish=null;auth()}
     if('toggleauth'in a)auth(a.toggleauth==='1')
     if('logout'in a){await api('logout',{});updateSession({name:'',shared:isShared});render()}
-    if('personal'in a){mineOnly=true;allRules=true;openHub('community')}
-    if('publish'in a)publish(builds[current])
+    if('personal'in a){if(window.WF_LOCAL_ONLY)return toast('社区配卡暂未开放');mineOnly=true;allRules=true;openHub('community')}
+    if('publish'in a){if(window.WF_LOCAL_ONLY)return toast('社区配卡暂未开放');publish(builds[current])}
     if('axis'in a)setRule(el)
     if('rank'in a){rankID=a.rank;openHub('rank')}
     if('queryrank'in a)loadRanks()
@@ -341,7 +343,7 @@ document.addEventListener('click',async e=>{
 })
 
 render()
-if(live)api('session').then(data=>{
+if(live&&!window.WF_LOCAL_ONLY)api('session').then(data=>{
   isShared=data.shared
   if(data.name){updateSession(data);if(!$('#dialog').open)render()}
 }).catch(()=>{})

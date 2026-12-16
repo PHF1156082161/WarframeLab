@@ -73,7 +73,7 @@ function render(){
   if(page.startsWith('market/')&&Object.hasOwn(items,page.slice(7))){market=page.slice(7);page='market';modRank=''}
   if(!Object.hasOwn(pages,page))page='builds'
   $('#nav').innerHTML=Object.entries(pages).slice(0,3).map(([k,[name,i]])=>`<a href="#${k}" class="${page===k?'active':''}">${icon(i,19)}${name}</a>`).join('')
-  $('#tools').innerHTML=`<button class="account" data-account>${esc(account||'登录 / 注册')}</button><a class="${page==='saved'?'active':''}" href="#saved" aria-label="我的收藏">${icon('star',19)}<span>我的收藏</span></a><i></i><button aria-label="使用说明" data-help>${icon('help',20)}</button>`
+  $('#tools').innerHTML=`${window.WF_LOCAL_ONLY?'':`<button class="account" data-account>${esc(account||'登录 / 注册')}</button>`}<a class="${page==='saved'?'active':''}" href="#saved" aria-label="我的收藏">${icon('star',19)}<span>我的收藏</span></a><i></i><button aria-label="使用说明" data-help>${icon('help',20)}</button>`
   if(restoreLoadout())return
   if(page!=='market')marketReturn=null
   q='';filter=-1;limit=12
@@ -84,7 +84,8 @@ function render(){
 const searchBox=(label,value='')=>`<div class="search">${icon('search',22)}<input autocomplete="off" id="query" aria-label="${label}" placeholder="${label}" value="${esc(value)}"><button id="clear" aria-label="清空搜索">${value?icon('close'):'<kbd>/</kbd>'}</button></div>`
 function library(){
   const fav=page==='saved'
-  if(!fav&&['rank','community'].includes(section))return hub()
+  if(!fav&&section==='community'&&window.WF_LOCAL_ONLY)section='guides'
+  if(!fav&&section==='rank')return hub()
   $('#main').innerHTML=`<section class="hero ${fav?'short':''}"><div class="eyebrow">${fav?'MY COLLECTION':'WARFRAME  BUILDS'}</div>
   <h1>${fav?'我的收藏':'配卡查询'}</h1>
   ${searchBox('搜索战甲、武器、MOD 或配卡流派…')}
@@ -252,7 +253,7 @@ function detail(i){
   <div class="eyebrow">${b.uid?'我的配卡 · '+esc(b.author):b.baseline?'通用参考':b.category?'WFSim · 榜单参考':'本站搭配 · WFSim 战甲面板'}</div><h2>${esc(b.theme)}</h2>
   ${!b.uid&&other.length>1?`<div class="switch">${other.map(j=>`<button class="${j===i?'on':''}" data-build="${j}">${esc(builds[j].theme)}</button>`).join('')}</div>`:''}
   ${board(b)}
-  <div class="actions">${b.uid?'<button class="primary" data-publish>发布到社区</button>':''}${b.category&&b.category!==5?`<button class="soft" data-rank="${b.id}">WFSim 榜单前三</button>`:''}${sourceLink(b)}</div>
+  <div class="actions">${b.uid&&!window.WF_LOCAL_ONLY?'<button class="primary" data-publish>发布到社区</button>':''}${b.category&&b.category!==5?`<button class="soft" data-rank="${b.id}">WFSim 榜单前三</button>`:''}${sourceLink(b)}</div>
   ${b.note?`<p class="notes">${esc(b.note)}</p>`:''}
   <div class="actions">${b.uid?'<button class="soft" data-export>导出</button><button class="soft" data-delete>删除</button>':starBtn(i)}
   <button class="primary" data-edit>${b.uid?'编辑配卡':'复制到我的配卡'}</button>
@@ -500,7 +501,7 @@ document.addEventListener('click',e=>{
   if('delete'in a&&confirm('删除这套个人配卡？')){if(commit(builds.slice(guideCount).filter(b=>b.uid!==builds[current].uid)))showMine()}
   if('help'in a)modal(`<div class="inset"><h2>星际工坊</h2><p>国际服玩家工具 · 本地目录快照 2026-12-14</p>
   <h3>配卡查询</h3><p>按 / 聚焦搜索，可输入英文、中文、常用别名或 MOD。内置 23 套 WFSim 武器参考和 19 套基于 WFSim 战甲面板的本站搭配，另有 ${guideCount-curatedCount} 套按类型生成的参考。共覆盖 ${arsenal.length} 个 WFSim 目录条目，点击卡槽查看满级属性和极性。容量按满级 60 基础容量、槽位极性全部匹配估算。个人方案仅保存在本浏览器，可导出或导入。星标保存在当前浏览器和访问地址。</p>
-  <h3>榜单与分享</h3><p>${link('https://wfsim.app/zh','WFSim')} 榜单按当前武器和筛选条件查询前三名，成功结果缓存一小时。社区条件由发布者标注。登录后可在「我的配卡」中发布，只有连接同一服务的用户能看到。实时功能请双击「启动工具.vbs」。</p>
+  <h3>榜单与分享</h3><p>${link('https://wfsim.app/zh','WFSim')} 榜单按当前武器和筛选条件查询前三名，成功结果缓存一小时。${window.WF_LOCAL_ONLY?'登录注册与社区配卡依赖独立服务，当前版本已关闭，个人配卡只存在本机浏览器。':'社区条件由发布者标注。登录后可在「我的配卡」中发布，只有连接同一服务的用户能看到。'}实时功能请双击「启动工具.vbs」。</p>
   <h3>紫卡分析</h3><p>按武器系列查询 ${Object.keys(weapons).length} 种裂罅，Prime 等变体共用系列。编辑支持紫卡的武器时，点常规槽下的「自选紫卡词条」可填满级数值。推荐按流派或基础面板给出，范围参考 ${link('https://wiki.warframe.com/w/Riven_Mods','Warframe Wiki')}。国际服 U44.1 后普通词条按统一倍率 1.2 计算。</p>
   <h3>数据与图片</h3><p>MOD 图片来自 ${link("https://warframe.huijiwiki.com/","灰机中文维基")}，词条核对可查 ${link('https://wiki.warframe.com/','英文维基')}，赋能图标来自 WFCD。部分图片可能反映旧版数据，中文属性按导出数据整理。装备图标及面板来自 ${link('https://github.com/WFCD/warframe-items','WFCD')}，游戏素材归 Digital Extremes 所有。物品和订单由 ${link('https://warframe.market','Warframe.market')} 提供。市场收录 ${marketKeys.length} 件物品，使用「启动工具.vbs」可在站内读取公开订单。无需登录。</p></div>`)
   if('close'in a)$('#dialog').close()
@@ -559,8 +560,19 @@ if(location.protocol==='http:'&&!document.documentElement.dataset.desktop){
     bar.hidden=false
   }
   // 桌面版的网页补丁：只下变动的几个文件，不重下安装包
+  // 没有更新时的纯提示：不显示「立即更新」和「下载」，几秒后自己收起
+  let hideTimer=0
+  const idle=msg=>{
+    text.textContent=msg
+    link.hidden=true
+    if(now)now.hidden=true
+    bar.hidden=false
+    if(hideTimer)clearTimeout(hideTimer)
+    hideTimer=setTimeout(()=>{bar.hidden=true},4500)
+  }
   const showPatch=info=>{
     if(!info||!info.pending)return false
+    if(hideTimer)clearTimeout(hideTimer)
     text.textContent=`有 ${info.pending} 个文件可增量更新，不用重下安装包`
     link.href='https://github.com/PHF1156082161/WarframeLab/releases/latest'
     link.hidden=false
@@ -581,7 +593,7 @@ if(location.protocol==='http:'&&!document.documentElement.dataset.desktop){
       const d=r.ok?await r.json():null
       if(!d||!d.ok)throw Error(d&&d.error||'检查失败')
       if(d.pending){showPatch(d);return}
-      text.textContent='已经是最新版本 v'+(d.current||d.version||ver)
+      idle('已经是最新版本 v'+(d.current||d.version||ver))
     }catch(e){
       text.textContent='检查更新失败：'+(((e&&e.message)||'网络不可用'))+'，稍后再试或到 GitHub 下载完整版'
       link.hidden=false
@@ -604,7 +616,7 @@ if(location.protocol==='http:'&&!document.documentElement.dataset.desktop){
     try{
       const d=await (await fetch('/update/apply',{cache:'no-store'})).json()
       if(!d||!d.ok)throw Error(d&&d.error||'更新失败')
-      if(!d.count){text.textContent='已经是最新版本';now.hidden=true;return}
+      if(!d.count){idle('已经是最新版本 v'+((d.current)||ver));return}
       text.textContent=`已更新 ${d.count} 个文件（${Math.max(1,Math.round(d.bytes/1024))} KB），正在刷新…`
       setTimeout(()=>location.reload(),800)
     }catch(e){

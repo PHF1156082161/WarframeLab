@@ -436,6 +436,8 @@ html[data-edition="lite"] .hero{background:linear-gradient(105deg,#101d2c,#16253
  padding:12px 14px 12px 16px;border-radius:10px;background:#101b26;border:1px solid #2d5a56;
  box-shadow:0 12px 34px #00000080;font-size:13px;color:#d6e3ee}
 #update[hidden]{display:none}
+/* a,button 的 display:inline-flex 会盖掉 UA 的 [hidden]，这里强制收起 */
+#update [hidden]{display:none!important}
 #update:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
 #update a{color:var(--accent);font-weight:650}
 #update a:hover{color:#90f5e6}

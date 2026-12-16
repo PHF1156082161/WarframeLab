@@ -6,11 +6,11 @@ Warframe build / riven / market companion for the global server. Zero-dependency
 
 [![Release](https://img.shields.io/github/v/release/PHF1156082161/WarframeLab)](https://github.com/PHF1156082161/WarframeLab/releases/latest)
 
-**v1.34 · Windows 桌面版**
+**v1.35 · Windows 桌面版**
 
 桌面版（不需要 Node.js，不弹浏览器）：
 
-- [WarframeLab-v1.34.0-setup.exe](https://github.com/PHF1156082161/WarframeLab/releases/download/v1.34/WarframeLab-v1.34.0-setup.exe) 安装版，带开始菜单与桌面快捷方式，可正常卸载。此版起只发安装包，不再提供免安装单文件。之后只改界面和数据的小更新会走增量通道（页脚「检查更新」→「立即更新」），只下变动的那几个文件，不用重下安装包。
+- [WarframeLab-v1.35.0-setup.exe](https://github.com/PHF1156082161/WarframeLab/releases/download/v1.35/WarframeLab-v1.35.0-setup.exe) 安装版，带开始菜单与桌面快捷方式，可正常卸载。此版起只发安装包，不再提供免安装单文件。之后只改界面和数据的小更新会走增量通道（页脚「检查更新」→「立即更新」），只下变动的那几个文件，不用重下安装包。
 
 浏览器版（需要 Node.js 18 以上）：
 
@@ -52,7 +52,7 @@ exe 双击即用；zip 版解压后双击 `启动工具.vbs`，默认浏览器�
 
 exe 版（推荐）：
 
-1. 下载 `WarframeLab-v1.34.0-setup.exe`（安装版）。
+1. 下载 `WarframeLab-v1.35.0-setup.exe`（安装版）。
 2. 双击运行，应用会在自己的窗口里打开页面，不再弹浏览器。
 3. 关掉窗口就退出，没有常驻后台服务。
 
@@ -66,8 +66,13 @@ vbs/zip 版：
 
 ## 版本更新
 
-### v1.34
+### v1.35
 
+- 修掉「已经是最新版本」时旁边还挂着「更新中…」和「下载」两个按钮的毛病：按钮的 `display:inline-flex` 把 `hidden` 盖掉了，补一条强制收起的规则。
+- 没有更新时的提示不再留常驻按钮，只显示一句「已经是最新版本 v1.35」，4.5 秒后自己收起。
+- 登录注册、社区配卡依赖独立服务，当前用不上，整套入口暂时隐藏（`version.js` 里 `WF_LOCAL_ONLY = true`，改回 `false` 即恢复）。顶部不再有「登录 / 注册」，配卡页不再有「社区配卡」，配卡详情不再有「发布到社区」。
+
+### v1.34
 - 增量更新通道重写：几个下载源并行问，谁先给出文件就用谁（jsDelivr / ghproxy / GitHub 直连），之后一直用它，某个源抖动会自动再挑一次。以前是一个源卡 15 秒再换下一个，14 个文件要等四五分钟还容易中断；本机实测 14 个文件 21 秒下完，零失败。
 - 多个文件并行下载（5 路），第一轮没下完的会自动补一遍，缺文件不再算「更新失败」。
 - 加了防降级：远端清单版本不比当前新就不提示更新，避免把新版覆盖回旧版。
