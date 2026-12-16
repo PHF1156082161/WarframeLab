@@ -30,13 +30,14 @@ const readWeb = rel => {
 const sha1 = b => crypto.createHash('sha1').update(b).digest('hex')
 // 增量更新的下载源，可用 WF_UPDATE_BASE / WF_UPDATE_REF 覆盖（本地测试用）
 const UPDATE_REPO = 'PHF1156082161/WarframeLab'
-const UPDATE_REF = process.env.WF_UPDATE_REF || 'v1.3-codex'
+// 分支改名后旧包仍能更新：按顺序试新分支名和旧分支名
+const UPDATE_REFS = (process.env.WF_UPDATE_REF || 'doubao,codex,v1.3-codex').split(',').map(s => s.trim()).filter(Boolean)
 const UPDATE_BASE = process.env.WF_UPDATE_BASE || ''
 const updateBases = () => UPDATE_BASE
   ? [UPDATE_BASE.replace(/\/*$/, '/')]
-  : [`https://cdn.jsdelivr.net/gh/${UPDATE_REPO}@${UPDATE_REF}/`,
-     `https://raw.githubusercontent.com/${UPDATE_REPO}/${UPDATE_REF}/`,
-     `https://ghproxy.net/https://raw.githubusercontent.com/${UPDATE_REPO}/${UPDATE_REF}/`]
+  : UPDATE_REFS.flatMap(ref => [`https://cdn.jsdelivr.net/gh/${UPDATE_REPO}@${ref}/`,
+      `https://raw.githubusercontent.com/${UPDATE_REPO}/${ref}/`,
+      `https://ghproxy.net/https://raw.githubusercontent.com/${UPDATE_REPO}/${ref}/`])
 const pullWeb = async rel => {
   let last = null
   for (const base of updateBases()) {
