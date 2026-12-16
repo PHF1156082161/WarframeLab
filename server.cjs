@@ -9,6 +9,20 @@ const types = {'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/
 // 网页层（界面和数据的 js/css/html/图片）可以被增量补丁覆盖，exe 外壳不用重打包
 const WEB_FILE = /^(?:index\.html|style\.css|(?:app|version|catalog|builds|riven|rules|roster|social|guide|ocr|buildscan|zh)\.js|assets\/[a-z0-9_]+\.(?:webp|svg))$/
 const webRoot = process.env.WF_WEB_ROOT || ''
+// 装过更新的安装包后，旧补丁要让位给包内文件，避免覆盖目录把新内容压回去
+const verParts = v => String(v).split('.').map(n => parseInt(n, 10) || 0)
+if (webRoot) {
+  try {
+    const bundled = (fs.readFileSync(path.join(__dirname, 'version.js'), 'utf8').match(/'([\d.]+)'/) || [, ''])[1]
+    const patched = JSON.parse(fs.readFileSync(path.join(webRoot, '.patch.json'), 'utf8')).version || ''
+    const x = verParts(bundled), y = verParts(patched)
+    for (let i = 0; i < 3; i++) {
+      if (x[i] === y[i]) continue
+      if (x[i] > y[i]) { fs.rmSync(webRoot, {recursive: true, force: true}); fs.mkdirSync(webRoot, {recursive: true}) }
+      break
+    }
+  } catch {}
+}
 const readWeb = rel => {
   if (webRoot) { try { return fs.readFileSync(path.join(webRoot, rel)) } catch {} }
   return fs.readFileSync(path.join(__dirname, rel))
@@ -57,6 +71,7 @@ const applyManifest = async man => {
     files.push(rel)
     bytes += body.length
   }
+  if (files.length) fs.writeFileSync(path.join(webRoot, '.patch.json'), JSON.stringify({version: man.version || '', at: new Date().toISOString(), files}))
   return {files, bytes, missing}
 }
 let root = '127.0.0.1:16738'

@@ -48,22 +48,12 @@
       "icon": "build/icon.ico",
       "target": [
         {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
           "target": "nsis",
           "arch": [
             "x64"
           ]
         }
       ]
-    },
-    "portable": {
-      "artifactName": "WarframeLab-v${version}-portable.exe",
-      "unpackDirName": "WarframeLabDesktop"
     },
     "nsis": {
       "artifactName": "WarframeLab-v${version}-setup.exe",

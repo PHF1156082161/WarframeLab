@@ -6,12 +6,11 @@ Warframe build / riven / market companion for the global server. Zero-dependency
 
 [![Release](https://img.shields.io/github/v/release/PHF1156082161/WarframeLab)](https://github.com/PHF1156082161/WarframeLab/releases/latest)
 
-**v1.3 · Windows 桌面版**
+**v1.31 · Windows 桌面版**
 
 桌面版（不需要 Node.js，不弹浏览器）：
 
-- [WarframeLab-v1.3.0-setup.exe](https://github.com/PHF1156082161/WarframeLab/releases/download/v1.3/WarframeLab-v1.3.0-setup.exe) 安装版，带开始菜单与桌面快捷方式，可正常卸载。
-- [WarframeLab-v1.3.0-portable.exe](https://github.com/PHF1156082161/WarframeLab/releases/download/v1.3/WarframeLab-v1.3.0-portable.exe) 免安装单文件，拷到哪都能跑，启动时先解压到临时目录。
+- [WarframeLab-v1.31.0-setup.exe](https://github.com/PHF1156082161/WarframeLab/releases/download/v1.31/WarframeLab-v1.31.0-setup.exe) 安装版，带开始菜单与桌面快捷方式，可正常卸载。此版起只发安装包，不再提供免安装单文件。
 
 浏览器版（需要 Node.js 18 以上）：
 
@@ -53,9 +52,9 @@ exe 双击即用；zip 版解压后双击 `启动工具.vbs`，默认浏览器�
 
 exe 版（推荐）：
 
-1. 下载 `WarframeLab-v1.3.0-setup.exe`（安装版）或 `WarframeLab-v1.3.0-portable.exe`（免安装单文件）。
+1. 下载 `WarframeLab-v1.31.0-setup.exe`（安装版）。
 2. 双击运行，应用会在自己的窗口里打开页面，不再弹浏览器。
-3. 关掉窗口就退出，没有常驻后台服务。免安装版每次启动要先解压到临时目录，机械硬盘上约一分钟；安装版没有这一步，启动更快。
+3. 关掉窗口就退出，没有常驻后台服务。
 
 vbs/zip 版：
 
