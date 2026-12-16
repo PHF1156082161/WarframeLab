@@ -400,9 +400,10 @@ dialog.scan{width:min(94vw,660px)}
 .scan-equip{padding:9px 12px;border:1px solid #3c6b5c;border-radius:8px;background:#102620;font-size:13px;color:#bfe9d8}
 .scan-sum{display:block;color:var(--muted);font-size:12px;margin:2px 0 6px}
 .scan-list{display:grid;gap:6px;max-height:38vh;overflow:auto}
-.scan-row{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,0.9fr);align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:#0c151f;cursor:pointer}
+.scan-row{display:grid;grid-template-columns:20px auto minmax(0,1fr) minmax(0,0.9fr);align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:#0c151f;cursor:pointer}
 .scan-row input{accent-color:var(--accent)}
 .scan-row .pos{font-size:12px;color:var(--muted)}
+.scan-pos{font-size:12px;color:var(--accent);font-variant-numeric:tabular-nums;min-width:52px}
 .scan-row b{font-weight:600;font-size:14px}
 .scan-row small{color:#8fa2b4;font-size:12px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:610px){.scan-row{grid-template-columns:20px minmax(0,1fr)}.scan-row small{display:none}}

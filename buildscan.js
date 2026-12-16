@@ -103,11 +103,11 @@ function better(a, b) {
 }
 
 // 一行只认一张卡：原样包含优先；没原样命中时，要求整行只差一两个字，且明显比第二候选更像
-function matchMods(lines, b) {
+function matchMods(items, b) {
   const pool = candidates(b, 0).map(c => ({ ...c, chars: new Set(c.cn) }))
   const found = new Map()
-  lines.forEach((raw, index) => {
-    const L = clean(raw)
+  items.forEach((it, index) => {
+    const L = clean(it.text)
     // 卡名是一行一条；行太长说明混进了别的界面文字，直接跳过
     if (L.length < 2 || L.length > 40) return
     const chars = new Set(L)
@@ -134,7 +134,10 @@ function matchMods(lines, b) {
       if (second && second.d - best.d < 0.15) return
     }
     const prev = found.get(best.k)
-    if (!prev || best.d < prev.d) found.set(best.k, { k: best.k, index, d: best.d, exact: best.d === 0 })
+    const box = it.box || null
+    if (!prev || best.d < prev.d || (best.d === prev.d && !prev.box && box)) {
+      found.set(best.k, { k: best.k, index, d: best.d, exact: best.d === 0, box: box || (prev && prev.box) || null })
+    }
   })
   const kept = new Map()
   for (const x of found.values()) {
@@ -142,7 +145,7 @@ function matchMods(lines, b) {
     const prev = kept.get(fam)
     if (!prev || better(x, prev)) kept.set(fam, x)
   }
-  window.__scanDebug = { pool: pool.length, lines: lines.length }
+  window.__scanDebug = { pool: pool.length, lines: items.length, hits: [...kept.values()].map(x => ({ k: x.k, d: +x.d.toFixed(2), box: x.box && { cx: Math.round(x.box.cx), cy: Math.round(x.box.cy) } })) }
   return [...kept.values()].sort((a, b2) => a.index - b2.index || a.d - b2.d)
 }
 
@@ -161,18 +164,82 @@ function detectEquip(text) {
   return best && best.id
 }
 
-// 把识别到的卡按可用槽位落位，返回实际装入的清单
-function place(b, keys) {
-  const slots = positions(b).slice()
-  const placed = [], skipped = []
-  for (const k of keys) {
-    if (slots.includes(k)) continue
-    const at = ORDER.find(n => usable(b, n, k) && !slots[n])
-    if (at === undefined) { skipped.push(k); continue }
-    slots[at] = k
-    placed.push({ n: at, k })
+// ---------- 按截图里的实际位置落槽 ----------
+const median = list => {
+  const hs = list.map(h => h.box.h).sort((a, b2) => a - b2)
+  return hs[Math.floor(hs.length / 2)] || 1
+}
+// 把卡名按某个坐标聚堆：row 用纵坐标，column 用横坐标
+function clusterBy(list, key, tol) {
+  const arr = list.slice().sort((a, b2) => a.box[key] - b2.box[key])
+  const groups = []
+  for (const h of arr) {
+    const g = groups[groups.length - 1]
+    if (g && Math.abs(h.box[key] - g.sum / g.n) <= tol) { g.items.push(h); g.sum += h.box[key]; g.n++ }
+    else groups.push({ items: [h], sum: h.box[key], n: 1 })
   }
-  return { slots, placed, skipped }
+  return groups.map(g => g.items)
+}
+
+// 一行一行、从左到右对应游戏里的 4×2 卡槽；网格外的（光环/架势、特殊功能、赋能）走专属槽
+function plan(hits, b) {
+  const placed = new Array(12).fill('')
+  const loose = []
+  const boxed = hits.filter(h => h.box)
+  const plain = hits.filter(h => !h.box)
+  const put = (n, k) => {
+    if (n < 0 || n > 11 || placed[n]) return false
+    if (!usable(b, n, k)) return false
+    placed[n] = k
+    return true
+  }
+  if (boxed.length >= 3) {
+    const unit = median(boxed)
+    // 列：最左 4 列是 8 个常规槽，右侧多出来的一列是赋能/特殊功能
+    const cols = clusterBy(boxed, 'cx', unit * 3)
+    const cells = cols.length > 4 ? cols.slice(0, 4) : cols
+    const anchors = cells.map(c => c.reduce((s, h) => s + h.box.cx, 0) / c.length).sort((a, b2) => a - b2)
+    const gap = anchors.length > 1 ? (anchors[anchors.length - 1] - anchors[0]) / (anchors.length - 1) : 0
+    // 行：最下面两行是 8 个常规槽，上面那行是光环/架势与特殊功能
+    const rows = clusterBy(cells.flat(), 'cy', unit * 1.6)
+    const grid = rows.slice(-2)
+    const inGrid = new Set(grid.flat())
+    grid.forEach((row, ri) => {
+      const taken = new Set()
+      for (const h of row.slice().sort((a, b2) => a.box.cx - b2.box.cx)) {
+        let ci = 0
+        if (anchors.length > 1) {
+          let bestD = Infinity
+          anchors.forEach((x, i) => { const d = Math.abs(h.box.cx - x); if (d < bestD && !taken.has(i)) { bestD = d; ci = i } })
+          if (bestD > gap * 0.55) { ci = 0; while (taken.has(ci)) ci++ }
+        } else { while (taken.has(ci)) ci++ }
+        taken.add(ci)
+        if (!put(ri * 4 + ci, h.k)) loose.push(h.k)
+      }
+    })
+    // 网格外的卡按从上到下、从左到右进 光环/架势 → 特殊功能 → 赋能 1/2
+    // 离网格太远的（顶栏、数据面板里的杂字）不参与定位，免得乱七八糟的东西占了专属槽
+    const tops = grid.map(r => r.reduce((s, h) => s + h.box.cy, 0) / r.length)
+    const gTop = Math.min(...tops), gBottom = Math.max(...tops)
+    const rowGap = Math.max(unit * 2, gBottom - gTop)
+    const special = boxed
+      .filter(h => !inGrid.has(h) && h.box.cy > gTop - rowGap * 1.8 && h.box.cy < gBottom + rowGap * 1.8)
+      .sort((a, b2) => a.box.cy - b2.box.cy || a.box.cx - b2.box.cx)
+    for (const h of special) {
+      let ok = false
+      for (const n of [8, 9, 10, 11]) if (put(n, h.k)) { ok = true; break }
+      if (!ok) loose.push(h.k)
+    }
+    // 远离卡槽区的文字（顶栏、左侧数据面板）直接丢弃：那里的「卡名」都是杂字凑出来的
+  } else {
+    loose.push(...boxed.map(h => h.k))
+  }
+  // 坐标不全或没落上的卡：按光环/赋能优先的老顺序找空槽，绝不丢卡
+  for (const k of [...loose, ...plain.map(h => h.k)]) {
+    const at = ORDER.find(n => !placed[n] && usable(b, n, k))
+    if (at !== undefined) placed[at] = k
+  }
+  return placed
 }
 
 // ---------- 界面 ----------
@@ -229,6 +296,28 @@ function open() {
   $q('#scanBody', d).innerHTML = ''
   status('')
 }
+// 把识别结果摊平成「一行文字 + 它在图上的位置」，位置用来判断这张卡占哪个槽
+function flatLines(data) {
+  const out = []
+  const push = (text, bbox) => {
+    const t = String(text || '').replace(/\s+/g, ' ').trim()
+    if (!t || !bbox) return
+    const { x0, y0, x1, y1 } = bbox
+    out.push({ text: t, box: { x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 } })
+  }
+  if (Array.isArray(data && data.blocks) && data.blocks.length) {
+    for (const blk of data.blocks) for (const p of blk.paragraphs || []) for (const l of p.lines || []) push(l.text, l.bbox)
+  } else if (Array.isArray(data && data.lines)) {
+    for (const l of data.lines) push(l.text, l.bbox)
+  }
+  return out
+}
+function asItems(data) {
+  const got = flatLines(data)
+  if (got.length) return got
+  // 拿不到坐标时退回纯文本，装槽会走老的顺序填充
+  return String((data && data.text) || '').split(/[\n|]+/).map(s => s.trim()).filter(Boolean).map(text => ({ text, box: null }))
+}
 async function scan(file) {
   if (S.busy || !draft) return
   const d = dialogEl()
@@ -240,28 +329,28 @@ async function scan(file) {
     const { gray, bw } = await RivenOCR.prepare(file)
     const w = await RivenOCR.engine()
     status('正在识别… 0%')
-    // 两遍识别：整块排版能读出手并排的卡，稀疏模式能把每张卡名单独成行，两边的行合并起来再比对
+    // 三遍识别：整块排版、稀疏行排版、黑白二值各来一遍，带坐标返回，用来判断每张卡在画面里的位置
     const passes = []
     for (const [img, psm] of [[gray, '6'], [gray, '11'], [bw, '11']]) {
       await w.setParameters({ tessedit_pageseg_mode: psm, preserve_interword_spaces: '1' })
-      passes.push((await w.recognize(img)).data.text)
+      const r = await w.recognize(img, {}, { text: true, blocks: true })
+      passes.push(asItems(r.data))
     }
     status('正在比对卡名…')
     // 每遍单独切行：游戏界面下半部分是整本 MOD 库，遇到「所有 / 搜寻 / 消耗量」就不再往下认
     const seen = new Set(), collected = []
-    for (const text of passes) {
-      const raw = text.split(/[\n|]+/).map(s => s.trim()).filter(Boolean)
-      const cut = raw.findIndex(l => /所有|搜寻|消耗量/.test(l))
-      for (const s of (cut > 0 ? raw.slice(0, cut) : raw)) {
-        const k = clean(s)
+    for (const items of passes) {
+      const cut = items.findIndex(l => /所有|搜寻|消耗量/.test(l.text))
+      for (const it of (cut > 0 ? items.slice(0, cut) : items)) {
+        const k = clean(it.text)
         if (!k || seen.has(k)) continue
         seen.add(k)
-        collected.push(s)
+        collected.push(it)
       }
     }
     render(d, collected, bw.width)
   } catch (err) {
-    console.error(err)
+    console.error(err && err.stack || err)
     status('识别失败：' + ((err && (err.message || err.name || String(err))) || '未知错误') + '。可以直接手动选卡。')
   } finally {
     S.busy = false
@@ -269,7 +358,7 @@ async function scan(file) {
 }
 function render(d, lines, imgW = 2600) {
   const body = $q('#scanBody', d)
-  const text = lines.join('\n')
+  const text = lines.map(i => i.text).join('\n')
   const equip = detectEquip(text)
   const det = equip && equip !== draft.id ? equips.find(e => e.id === equip) : null
   status('')
@@ -281,10 +370,15 @@ function render(d, lines, imgW = 2600) {
       <details><summary>识别原文</summary><pre>${esc(text)}</pre></details>`
     return
   }
-  const rows = hits.map(h => `<label class="scan-row"><input type="checkbox" data-hit="${h.k}" checked>
+  // 展示顺序＝装槽顺序：01…08、光环/架势、特殊功能、赋能 1/2
+  const slots = plan(hits, base)
+  const shown = []
+  for (let n = 0; n < 12; n++) if (slots[n]) shown.push({ n, h: hits.find(x => x.k === slots[n]) })
+  const rows = shown.map(({ n, h }) => `<label class="scan-row"><input type="checkbox" data-hit="${h.k}" checked>
+    <span class="scan-pos">${esc(labelSlot(base, n))}</span>
     <b>${esc(items[h.k][0])}</b><small>${esc(items[h.k][1] || '')}${h.exact ? '' : ' · 按字形核对'}</small></label>`).join('')
   body.innerHTML = `${det ? `<div class="scan-equip">识别到装备 <b>${esc(det.title)}</b>，将切换到这套装备再装卡</div>` : ''}
-    <small class="scan-sum">认到 ${hits.length} 张卡（每行只取最像的一张，Prime / 暗影 / 执刑官 / 镀层 与基础版只留一张）；核对后装入</small>
+    <small class="scan-sum">认到 ${hits.length} 张卡（每行只取最像的一张，Prime / 暗影 / 执刑官 / 镀层 与基础版只留一张）；槽位按截图里的位置摆放，核对后装入</small>
     <div class="scan-list">${rows}</div>
     <div class="ocr-actions"><button class="primary" data-scan-apply>装进卡槽</button><button class="soft" data-scan-all>全选</button><button class="soft" data-scan-none>清空勾选</button><button class="soft" data-scan-again>换一张</button></div>
     <details><summary>识别原文</summary><pre>${esc(text)}</pre></details>`
@@ -300,14 +394,15 @@ function render(d, lines, imgW = 2600) {
     if (det) {
       draft = { ...det, riven: undefined, theme: keep('theme'), author: keep('author'), uid: draft.uid, note: keep('notes'), slots: Array(8).fill(''), extra: [], support: '', special: '' }
     }
-    const res = place(draft, keys)
-    draft.slots = res.slots.slice(0, 8)
-    draft.support = res.slots[8]; draft.special = res.slots[9]
-    draft.extra = [res.slots[10] || '', res.slots[11] || ''].filter((s, i) => i === 0 || s)
+    const out = plan(hits.filter(h => keys.includes(h.k)), draft)
+    draft.slots = out.slice(0, 8)
+    draft.support = out[8]; draft.special = out[9]
+    draft.extra = [out[10] || '', out[11] || ''].filter((s, i) => i === 0 || s)
     if (!draft.slots.includes('own_riven')) delete draft.riven
+    const count = out.filter(Boolean).length
     d.close()
     editor()
-    toast(`已装入 ${res.placed.length} 张卡，核对后保存`)
+    toast(`已装入 ${count} 张卡，位置与截图一致，核对后保存`)
   }
 }
 // 重新渲染编辑界面时保住已经输入的方案名、昵称和备注
