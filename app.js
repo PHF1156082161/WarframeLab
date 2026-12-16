@@ -23,7 +23,7 @@ const icon=(n,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 2
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const norm=s=>s.toLowerCase().replace(/[\s·_\-]/g,'')
 const match=(q,...words)=>q.trim().split(/\s+/).every(s=>norm(words.join(' ')).includes(norm(s)))
-const categories=['战甲','主武器','副武器','近战武器','重型武器','同伴'],icons=['frame','primary','pistol','melee','primary','frame']
+const categories=['战甲','主武器','副武器','近战武器','空战武器','同伴','守护武器'],icons=['frame','primary','pistol','melee','primary','frame','primary']
 const pages={builds:['配卡库','cards'],riven:['紫卡分析','gem'],market:['交易市场','market'],saved:['我的收藏','star']}
 let page,filter=-1,q='',sort=0,list=false,limit=12,current,weapon='torid',mode='3+1',market='wisp_prime_set',modRank='',orderVersion=0
 const marketKeys=Object.keys(items).filter(k=>!modDB[k]?.unlisted)
@@ -99,7 +99,7 @@ function library(){
 function searchFor(value){$('#query').value=value;$('#query').focus();$('#query').dispatchEvent(new Event('input'))}
 function filters(){
   $('#filters').innerHTML=`<div class="tabs">${['全部',...categories].map((s,i)=>`<button class="${filter===i-1?'chosen':''}" data-filter="${i-1}">${icon(['grid',...icons][i],17)}${s}</button>`).join('')}</div>
-  <div class="preferences"><span id="count"></span><label>${icon('sort',16)}<select aria-label="排序" id="sort">${['推荐排序','名称排序','类别排序'].map((v,i)=>`<option value="${i}" ${i===sort?'selected':''}>${v}</option>`).join('')}</select>${icon('down',14)}</label>
+  <div class="preferences"><span id="count"></span><label>${icon('sort',16)}<select aria-label="排序" id="sort">${['默认排序','名称排序','类别排序'].map((v,i)=>`<option value="${i}" ${i===sort?'selected':''}>${v}</option>`).join('')}</select>${icon('down',14)}</label>
   <div class="view">${['grid','list'].map((k,i)=>`<button data-view="${i}" aria-label="${i?'列表':'网格'}视图" class="${+list===i?'on':''}">${icon(k,17)}</button>`).join('')}</div></div>`
   $('#sort').onchange=e=>{sort=+e.target.value;results()}
   results()
@@ -107,12 +107,50 @@ function filters(){
 const starBtn=i=>`<button class="star ${saved.has(i)?'marked':''}" data-save="${i}" aria-label="${saved.has(i)?'取消收藏':'收藏'}" title="${saved.has(i)?'取消收藏':'收藏'}">${icon('star',18)}</button>`
 const badge=b=>`<span class="badge">${icon(icons[b.category],14)}${categories[b.category]}</span>`
 const art=b=>`<div class="art"><div class="orbit"></div>${equipmentImage(b)}</div>`
+function heatOf(b){
+  // 热度：WFSim 榜单名次最重，其次是有手写攻略的装备，最后才是按面板生成的通用参考
+  let h=b.rank?(4-b.rank)*40:0
+  if(!b.baseline)h+=30
+  return h
+}
+// 同热度里按类别轮流取，首页不会一屏全是同一类武器
+function interleave(list){
+  const groups=new Map()
+  for(const b of list){const g=groups.get(b.category)||groups.set(b.category,[]).get(b.category);g.push(b)}
+  const out=[];let more=true
+  while(more){
+    more=false
+    for(const g of groups.values())if(g.length){out.push(g.shift());more=true}
+  }
+  return out
+}
+const daySeed=()=>Math.floor(Date.now()/86400000)
+// 同热度的条目按「名字散列 + 当天日期」轮转，首页每天换一批，但梯队不变
+function rotateKey(b,seed){
+  let h=0
+  for(const ch of String(b.id))h=(h*31+ch.charCodeAt(0))%9973
+  return (h+seed)%997
+}
+function heatOrder(arr){
+  const seed=daySeed()
+  const tiers=new Map()
+  for(const b of arr.slice().sort((x,y)=>rotateKey(x,seed)-rotateKey(y,seed))){
+    const t=tiers.get(heatOf(b))||tiers.set(heatOf(b),[]).get(heatOf(b))
+    t.push(b)
+  }
+  const out=[]
+  for(const k of [...tiers.keys()].sort((a,b)=>b-a))out.push(...interleave(tiers.get(k)))
+  return out
+}
+// 「守护武器」页收守护自带的枪和近战，野兽爪属于同伴本体不单列
+const sentinelGear=b=>b.group==='Sentinel'&&b.type!=='Beast Claws'
 function results(){
-  let arr=builds.map((b,i)=>({...b,i})).filter(b=>(page==='saved'?saved.has(b.i):!!b.uid===mine)&&(filter<0||filter===b.category)&&match(q,b.title,b.english,b.alias,b.theme,...b.tags,...positions(b).filter(Boolean).flatMap(s=>items[s].slice(0,2))))
+  let arr=builds.map((b,i)=>({...b,i})).filter(b=>(page==='saved'?saved.has(b.i):!!b.uid===mine)&&(filter<0||filter===b.category||(filter===6&&sentinelGear(b)))&&match(q,b.title,b.english,b.alias,b.theme,...b.tags,...positions(b).filter(Boolean).flatMap(s=>items[s].slice(0,2))))
   if(page==='builds'&&!mine){
     const seen=new Set()
     arr=arr.filter(b=>!seen.has(b.id)&&seen.add(b.id))
   }
+  if(sort===0&&!q&&page==='builds'&&!mine)arr=heatOrder(arr)
   if(sort===1)arr.sort((a,b)=>a.title.localeCompare(b.title,'zh'))
   if(sort===2)arr.sort((a,b)=>a.category-b.category)
   $('#count').textContent=arr.length+(page==='builds'&&!mine?' 件装备':' 套配卡')
@@ -502,14 +540,15 @@ if(location.protocol==='http:'&&!document.documentElement.dataset.desktop){
   }catch{}
   beat(1);setInterval(()=>beat(0),20000)
 }
-// 版本号与更新提示：版本来自 version.js，启动时比对 GitHub 最新 Release
+// 版本号与更新提示：版本来自 version.js；桌面版优先走增量补丁，浏览器版比对 GitHub Release
 ;(function(){
   const ver=String(window.WF_VERSION||'')
   if(!ver)return
   const label=$('#verText')
   if(label)label.textContent='v'+ver
-  const bar=$('#update'),text=$('#updateText'),link=$('#updateLink'),close=$('#updateClose')
+  const bar=$('#update'),text=$('#updateText'),link=$('#updateLink'),close=$('#updateClose'),now=$('#updateNow')
   if(!bar||!text||!link)return
+  const desktop=document.documentElement.dataset.desktop==='1'
   const parts=v=>String(v).split('.').map(n=>parseInt(n,10)||0)
   const newer=(a,b)=>{const x=parts(a),y=parts(b);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
   const skipped=()=>{try{return localStorage.wfSkipUpdate||''}catch{return ''}}
@@ -519,20 +558,46 @@ if(location.protocol==='http:'&&!document.documentElement.dataset.desktop){
     link.href=info.url||'https://github.com/PHF1156082161/WarframeLab/releases/latest'
     bar.hidden=false
   }
+  // 桌面版的网页补丁：只下变动的几个文件，不重下安装包
+  const showPatch=info=>{
+    if(!info||!info.pending)return false
+    text.textContent=`有 ${info.pending} 个文件可增量更新，不用重下安装包`
+    link.href='https://github.com/PHF1156082161/WarframeLab/releases/latest'
+    if(now){now.hidden=false;now.disabled=false;now.textContent='立即更新'}
+    bar.hidden=false
+    return true
+  }
+  if(now)now.onclick=async()=>{
+    now.disabled=true;now.textContent='更新中…'
+    try{
+      const d=await (await fetch('/update/apply',{cache:'no-store'})).json()
+      if(!d||!d.ok)throw Error(d&&d.error||'更新失败')
+      if(!d.count){text.textContent='已经是最新版本';now.hidden=true;return}
+      text.textContent=`已更新 ${d.count} 个文件（${Math.max(1,Math.round(d.bytes/1024))} KB），正在刷新…`
+      setTimeout(()=>location.reload(),800)
+    }catch(e){
+      text.textContent='增量更新失败：'+(e&&e.message||'网络不可用')+'，可点「下载」装完整版'
+      now.hidden=true
+    }
+  }
   if(close)close.onclick=()=>{
     bar.hidden=true
     try{localStorage.wfSkipUpdate=(text.textContent.match(/v[\d.]+/)||[''])[0].slice(1)}catch{}
   }
-  let cached=null
-  try{cached=JSON.parse(localStorage.wfUpdateCheck||'null')}catch{}
-  if(cached&&Date.now()-cached.at<21600000)return show(cached)
-  fetch('https://api.github.com/repos/PHF1156082161/WarframeLab/releases/latest',{headers:{Accept:'application/vnd.github+json'},cache:'no-store'})
-    .then(r=>r.ok?r.json():null)
-    .then(d=>{
-      if(!d||!d.tag_name)return
-      const info={tag:String(d.tag_name).replace(/^v/,''),url:d.html_url,at:Date.now()}
-      try{localStorage.wfUpdateCheck=JSON.stringify(info)}catch{}
-      show(info)
-    }).catch(()=>{})
+  const releaseCheck=()=>{
+    let cached=null
+    try{cached=JSON.parse(localStorage.wfUpdateCheck||'null')}catch{}
+    if(cached&&Date.now()-cached.at<21600000)return show(cached)
+    fetch('https://api.github.com/repos/PHF1156082161/WarframeLab/releases/latest',{headers:{Accept:'application/vnd.github+json'},cache:'no-store'})
+      .then(r=>r.ok?r.json():null)
+      .then(d=>{
+        if(!d||!d.tag_name)return
+        const info={tag:String(d.tag_name).replace(/^v/,''),url:d.html_url,at:Date.now()}
+        try{localStorage.wfUpdateCheck=JSON.stringify(info)}catch{}
+        show(info)
+      }).catch(()=>{})
+  }
+  if(desktop)fetch('/update/check',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(!showPatch(d))releaseCheck()}).catch(releaseCheck)
+  else releaseCheck()
 })()
 

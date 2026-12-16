@@ -4,7 +4,61 @@ const fs = require('node:fs')
 const path = require('node:path')
 const {execFile} = require('node:child_process')
 const curl = process.platform==='win32'?path.join(process.env.SystemRoot,'System32','curl.exe'):'curl'
+const crypto = require('node:crypto')
 const types = {'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.webp':'image/webp','.wasm':'application/wasm','.traineddata':'application/octet-stream'}
+// 网页层（界面和数据的 js/css/html/图片）可以被增量补丁覆盖，exe 外壳不用重打包
+const WEB_FILE = /^(?:index\.html|style\.css|(?:app|version|catalog|builds|riven|rules|roster|social|guide|ocr|buildscan|zh)\.js|assets\/[a-z0-9_]+\.(?:webp|svg))$/
+const webRoot = process.env.WF_WEB_ROOT || ''
+const readWeb = rel => {
+  if (webRoot) { try { return fs.readFileSync(path.join(webRoot, rel)) } catch {} }
+  return fs.readFileSync(path.join(__dirname, rel))
+}
+const sha1 = b => crypto.createHash('sha1').update(b).digest('hex')
+// 增量更新的下载源，可用 WF_UPDATE_BASE / WF_UPDATE_REF 覆盖（本地测试用）
+const UPDATE_REPO = 'PHF1156082161/WarframeLab'
+const UPDATE_REF = process.env.WF_UPDATE_REF || 'v1.3-codex'
+const UPDATE_BASE = process.env.WF_UPDATE_BASE || ''
+const updateBases = () => UPDATE_BASE
+  ? [UPDATE_BASE.replace(/\/*$/, '/')]
+  : [`https://cdn.jsdelivr.net/gh/${UPDATE_REPO}@${UPDATE_REF}/`,
+     `https://raw.githubusercontent.com/${UPDATE_REPO}/${UPDATE_REF}/`,
+     `https://ghproxy.net/https://raw.githubusercontent.com/${UPDATE_REPO}/${UPDATE_REF}/`]
+const pullWeb = async rel => {
+  let last = null
+  for (const base of updateBases()) {
+    try {
+      const url = base + rel + (base.includes('jsdelivr') ? '?t=' + Date.now() : '')
+      const r = await fetch(url, {signal: AbortSignal.timeout(15000), headers: {'User-Agent': 'WarframeLab', 'Accept': '*/*'}})
+      if (!r.ok) throw Error('HTTP ' + r.status)
+      return Buffer.from(await r.arrayBuffer())
+    } catch (e) { last = e }
+  }
+  throw last || Error('unavailable')
+}
+const readManifest = async () => {
+  const man = JSON.parse((await pullWeb('web.json')).toString('utf8'))
+  if (!man || typeof man.files !== 'object' || !man.files) throw Error('bad manifest')
+  return man
+}
+const pendingFiles = man => Object.keys(man.files).filter(rel => {
+  if (!WEB_FILE.test(rel)) return false
+  try { return sha1(readWeb(rel)) !== man.files[rel] } catch { return true }
+})
+const applyManifest = async man => {
+  const rels = pendingFiles(man), files = [], missing = []
+  let bytes = 0
+  for (const rel of rels) {
+    const body = await pullWeb(rel)
+    if (sha1(body) !== man.files[rel]) { missing.push(rel); continue }
+    const dest = path.join(webRoot, rel)
+    fs.mkdirSync(path.dirname(dest), {recursive: true})
+    fs.writeFileSync(dest + '.tmp', body)
+    fs.renameSync(dest + '.tmp', dest)
+    files.push(rel)
+    bytes += body.length
+  }
+  return {files, bytes, missing}
+}
 let root = '127.0.0.1:16738'
 let lastSeen = Date.now()
 // 桌面版（Electron）由窗口关闭结束进程，不再用页面心跳判断退出
@@ -106,6 +160,22 @@ const server = http.createServer(async (req,res)=>{
   }
   if(req.url.startsWith('/community/'))return community(req,res,send,'http://127.0.0.1:'+req.socket.localPort)
   if(req.method!=='GET')return send(405,'Method not allowed')
+  // 增量更新：只比对/下载网页层变动的那几个文件，不动 exe
+  const upd=req.url.match(/^\/update\/(check|apply)$/)
+  if(upd){
+    if(!webRoot)return send(403,JSON.stringify({ok:false,error:'仅桌面版支持增量更新'}),'application/json')
+    try{
+      const man=await readManifest()
+      if(upd[1]==='check'){
+        const pending=pendingFiles(man)
+        return send(200,JSON.stringify({ok:true,version:man.version||'',pending:pending.length,files:pending.slice(0,60)}),'application/json')
+      }
+      const out=await applyManifest(man)
+      return send(200,JSON.stringify({ok:true,version:man.version||'',count:out.files.length,bytes:out.bytes,files:out.files,missing:out.missing}),'application/json')
+    }catch(e){
+      return send(502,JSON.stringify({ok:false,error:String(e&&e.message||e)}),'application/json')
+    }
+  }
   if(req.url==='/version')return send(200,fingerprint)
   const board=req.url.match(/^\/wfboard\/([a-z0-9_]+)\/([a-z0-9_]+)$/)
   if(board){
@@ -114,10 +184,13 @@ const server = http.createServer(async (req,res)=>{
   }
   const route=req.url==='/'?'/index.html':req.url
   if(route==='/index.html'){
-    const html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8')
+    const html=readWeb('index.html').toString('utf8')
     return send(200,html.replace('<html ',`<html data-edition="${edition}"${desktop?' data-desktop="1"':''} `),types['.html'])
   }
-  if(/^\/(style\.css|(?:app|version|catalog|builds|riven|rules|roster|social|guide|ocr|buildscan|zh)\.js|assets\/[a-z0-9_]+\.(?:webp|svg)|assets\/tesseract\/(?:[a-z0-9_.\/-]+))$/.test(route)){
+  if(WEB_FILE.test(route.slice(1))){
+    try{return send(200,readWeb(route.slice(1)),types[path.extname(route)])}catch{return send(404,'Not found')}
+  }
+  if(/^\/assets\/tesseract\/(?:[a-z0-9_.\/-]+)$/.test(route)){
     fs.readFile(path.join(__dirname,route),(err,body)=>err?send(404,'Not found'):send(200,body,types[path.extname(route)]))
     return
   }
@@ -162,9 +235,8 @@ const server = http.createServer(async (req,res)=>{
   })
 })
 // Probe a running copy before opening it. An unrelated listener must never receive a browser launch.
-const crypto=require('node:crypto')
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex')
-const fingerprint=hash(Buffer.concat(['server.cjs','community.cjs','rules.js','app.js','guide.js','ocr.js','buildscan.js','social.js','roster.js','riven.js','catalog.js','builds.js','version.js','index.html','style.css'].map(f=>fs.readFileSync(path.join(__dirname,f))).concat(Buffer.from(edition))))
+const fingerprint=hash(Buffer.concat(['server.cjs','community.cjs','rules.js','app.js','guide.js','ocr.js','buildscan.js','social.js','roster.js','riven.js','catalog.js','builds.js','version.js','index.html','style.css'].map(f=>readWeb(f)).concat(Buffer.from(edition))))
 function sameApp(port){
   return new Promise(resolve=>{
     const req=http.get({hostname:'127.0.0.1',port,path:'/version',timeout:1400},res=>{

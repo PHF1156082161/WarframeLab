@@ -4,6 +4,9 @@ const path=require('node:path')
 const fs=require('node:fs')
 
 process.env.WF_DESKTOP='1'
+// 网页层补丁写到用户目录，便携版 exe 内的 read-only 资源照样能升级
+process.env.WF_WEB_ROOT=path.join(app.getPath('userData'),'web')
+try{fs.mkdirSync(process.env.WF_WEB_ROOT,{recursive:true})}catch{}
 // 启动异常写日志，出问题时能直接看原因
 const logFile=path.join(app.getPath('temp'),'warframelab-desktop.log')
 function log(msg){

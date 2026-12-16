@@ -9,7 +9,8 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable nsis"
+    "dist": "node tools/make-web-manifest.cjs && electron-builder --win portable nsis",
+    "manifest": "node tools/make-web-manifest.cjs"
   },
   "build": {
     "appId": "com.phf.warframelab",
@@ -31,8 +32,10 @@
       "zh.js",
       "guide.js",
       "ocr.js",
+      "buildscan.js",
       "social.js",
       "style.css",
+      "web.json",
       "server.cjs",
       "community.cjs",
       "electron/**",

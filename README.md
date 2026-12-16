@@ -69,6 +69,8 @@ vbs/zip 版：
 
 页面右下角会自动比对 GitHub 最新 Release：有新版本时提示「有新版本 vX」，点「下载」跳发布页，点 × 忽略这个版本直到下次启动。检查结果缓存 6 小时，不联网时静默跳过。当前版本号只写在 `version.js` 一处。
 
+桌面版另有一条增量通道：界面和数据的 js / css / html 属于「网页层」，改动后由 `node tools/make-web-manifest.cjs` 生成 `web.json` 清单（每个文件的 sha1）。桌面版启动时向 `/update/check` 问一句，只把哈希不同的那几个文件拉到 `%APPDATA%\WarframeLab\web` 覆盖，点「立即更新」后刷新页面即可，**不用重新下载两百多兆的安装包**。典型一次更新只有几十 KB 到一两百 KB；exe 外壳（Electron 主进程）改动时才需要重新发安装包。
+
 手动启动：
 
 ```bash

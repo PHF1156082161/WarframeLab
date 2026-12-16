@@ -1,4 +1,28 @@
 // Shared browser and server validation. The directory contains no WFSim scores.
+// 同伴、守护的官方中文名（依据 Warframe 简中支持页与市场印记名），别名里保留英文和常见叫法方便搜索
+const NAME_ZH={
+  'Adarza Kavat':['镜像型库娃','阿达尔扎 库娃'],'Smeeta Kavat':['笑面型库娃','思美塔 库娃'],'Vasca Kavat':['噬血型库娃','瓦斯卡 库娃'],
+  'Chesa Kubrow':['寻猎型库狛','切萨 库狛'],'Huras Kubrow':['匿踪型库狛','胡拉兹 库狛'],'Raksa Kubrow':['防护型库狛','拉克萨 库狛'],
+  'Sahasa Kubrow':['突击型库狛','萨哈萨 库狛'],'Sunika Kubrow':['猎杀型库狛','苏尼卡 库狛'],'Helminth Charger':['Helminth 疾冲者','寄生疾冲者'],
+  'Crescent Vulpaphyla':['月刃狐帕菲拉','新月 狐帕菲拉'],'Panzer Vulpaphyla':['铁甲狐帕菲拉','装甲 狐帕菲拉'],'Sly Vulpaphyla':['狡黠狐帕菲拉','狡猾 狐帕菲拉'],
+  'Medjay Predasite':['守卫扑猎达赛','玛德杰 扑猎达赛'],'Vizier Predasite':['宰相扑猎达赛','维齐尔 扑猎达赛'],'Pharaoh Predasite':['法老扑猎达赛'],
+  'Carrier':['搬运者'],'Dethcube':['死亡魔方'],'Diriga':['电气浮囊','迪里加','迪瑞迦'],'Djinn':['引灵','灯神'],
+  'Helios':['赫利俄斯'],'Nautilus':['鹦鹉螺'],'Oxylus':['奥克绪罗斯'],'Shade':['阴影'],'Taxon':['塔克桑','塔克森'],'Wyrm':['蛟龙'],
+  'Sentinel':['守护'],'Moa':['恐鸟'],'Hound':['猎犬'],'Prototype MOA':['原型恐鸟'],'Prototype Hound':['原型猎犬'],'Laika':['莱卡','猎犬 莱卡']
+}
+const zhName=en=>{
+  if(NAME_ZH[en])return NAME_ZH[en]
+  // 野兽爪：按所属同伴的中文名加「利爪」
+  const claw=en.match(/^(.+?) Claws$/)
+  if(claw)return [(NAME_ZH[claw[1]]?NAME_ZH[claw[1]][0]:claw[1])+' 利爪',en]
+  return null
+}
+for(const e of arsenal){
+  const zh=zhName(e.english)
+  if(!zh)continue
+  e.title=zh[0]
+  e.alias=[e.english,...zh.slice(1)].join(' ')
+}
 const equipIndex=new Map(arsenal.map(e=>[e.id,e]))
 for(const [k,[cn,en,rank,p,cost,kind,exilus,desc,img,unlisted,family]] of Object.entries(moreMods)){
   if(!items[k])items[k]=[cn,en,rank]
@@ -63,7 +87,7 @@ for(const b of builds){
  Object.assign(b,{group:e.group,type:e.type,sim:e.sim,route:e.route})
 }
 function baseline(e){
-  let b={...e,alias:'',baseline:true,theme:'通用起步',special:'',support:'',extra:[],tags:['通用参考'],slots:[],note:''}
+  let b={...e,alias:e.alias||'',baseline:true,theme:'通用起步',special:'',support:'',extra:[],tags:['通用参考'],slots:[],note:''}
   const crit=e.cc>=.18||e.type==='Bow',melee=e.category===3
   function apply(theme,slots,note){
     b.theme=theme;b.slots=slots.split(' ');b.note=note
