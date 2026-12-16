@@ -6,11 +6,11 @@ Warframe build / riven / market companion for the global server. Zero-dependency
 
 [![Release](https://img.shields.io/github/v/release/PHF1156082161/WarframeLab)](https://github.com/PHF1156082161/WarframeLab/releases/latest)
 
-**v1.31 · Windows 桌面版**
+**v1.32 · Windows 桌面版**
 
 桌面版（不需要 Node.js，不弹浏览器）：
 
-- [WarframeLab-v1.31.0-setup.exe](https://github.com/PHF1156082161/WarframeLab/releases/download/v1.31/WarframeLab-v1.31.0-setup.exe) 安装版，带开始菜单与桌面快捷方式，可正常卸载。此版起只发安装包，不再提供免安装单文件。
+- [WarframeLab-v1.31.0-setup.exe](https://github.com/PHF1156082161/WarframeLab/releases/download/v1.31/WarframeLab-v1.31.0-setup.exe) 安装版，带开始菜单与桌面快捷方式，可正常卸载。此版起只发安装包，不再提供免安装单文件。v1.32 是网页层更新，装好这个安装包后启动会提示「有 N 个文件可增量更新」，点「立即更新」即可升级到 v1.32，不用重下安装包。
 
 浏览器版（需要 Node.js 18 以上）：
 
@@ -65,6 +65,21 @@ vbs/zip 版：
 发布包里只有 `启动工具.vbs` 和兜底用的 `停止工具.vbs`（一般用不到）。
 
 ## 版本更新
+
+### v1.32
+
+- 新建配卡支持上传游戏内截图，自动识别卡名并装进卡槽：本地 OCR，图片不外传；整块与稀疏两种排版各识别一遍，每行只取最像的一张，Prime / 暗影 / 执刑官 / 镀层 与其基础版互斥只留一张。
+- 修掉桌面版点「截图识别」必报「识别失败：未知错误」的问题：OCR 引擎在后台线程里的脚本路径改成绝对地址，Electron 内核不再拒绝。
+- 两三个字的短卡名（盲怒、适应这类）按配卡库使用频率兜底，`盲X` 直接判成盲怒；长名优先具体版本，`暗影 聚精会神` 不会被降级成 `聚精会神`。
+- 小图先放大到 4 倍再识别，视频截帧这种低分辨率截图也能读到卡名。
+- 主页默认排序改按 WFSim 热度：同类轮流、每天轮换位置，不再每次打开都是 Wisp、托里德。
+- 同伴分类补全中文名（守护、库娃、库狛、扑猎达赛、狐帕菲拉等），「重型武器」更名「空战武器」，新增「守护武器」分类。
+- 桌面版支持增量更新：只拉取哈希变化的网页层文件，几十 KB 级别；装新安装包后旧补丁自动失效。
+- 只发 NSIS 安装包，不再提供免安装单文件；仓库里移除调试用的 `启动工具.cmd`。
+
+### v1.31 及更早
+
+见 [Releases](https://github.com/PHF1156082161/WarframeLab/releases)。
 
 页面右下角会自动比对 GitHub 最新 Release：有新版本时提示「有新版本 vX」，点「下载」跳发布页，点 × 忽略这个版本直到下次启动。检查结果缓存 6 小时，不联网时静默跳过。当前版本号只写在 `version.js` 一处。
 

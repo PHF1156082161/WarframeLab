@@ -1,2 +1,2 @@
 // 单一版本号来源：改这里，页脚、更新提示、安装包版本一起变
-window.WF_VERSION = '1.31'
+window.WF_VERSION = '1.32'
