@@ -53,10 +53,10 @@ async function engine() {
 }
 
 // ---------- 预处理 ----------
-async function prepare(file, maxDim = 2600) {
+async function prepare(file, maxDim = 3200) {
   const bmp = await createImageBitmap(file)
-  // 小图（视频截帧、压缩图）先放大到长边够宽再识别，否则卡名小字直接糊成一团
-  const scale = Math.min(3, Math.max(1, 1800 / bmp.width), maxDim / Math.max(bmp.width, bmp.height))
+  // 小图（视频截帧、压缩图）先放大到卡名足够大再识别，否则小字直接糊成一团
+  const scale = Math.min(4, Math.max(1, 2000 / bmp.width), maxDim / Math.max(bmp.width, bmp.height))
   const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale)
   const gray = document.createElement('canvas')
   gray.width = w; gray.height = h

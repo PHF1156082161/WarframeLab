@@ -26,24 +26,35 @@ function lev(a, b, limit) {
   }
   return prev[m]
 }
-// 名字是否（近似）出现在这一行里：先看包含，再滑窗容错
+// 一行文字和某个卡名的差距：0 表示原样出现在这行里，其余按字错误率 0~1 计
+function lineDist(L, name) {
+  if (L.includes(name)) return 0
+  const w = name.length
+  if (w < 2 || L.length < w - 1) return 9
+  let best = 9
+  const limit = Math.max(1, Math.ceil(w * 0.5))
+  for (let i = 0; i + w - 2 <= L.length; i++) {
+    for (let len = Math.max(2, w - 1); len <= w + 1; len++) {
+      const seg = L.slice(i, i + len)
+      if (!seg) continue
+      const d = lev(seg, name, limit) / w
+      if (d < best) best = d
+      if (best === 0) return 0
+    }
+  }
+  return best
+}
+
+// 供装备名识别用的宽松匹配：原样包含记高分；整段文字太长时不做滑窗，避免拖慢识别
 function hitIn(line, name, tol) {
   if (name.length < 2) return 0
   if (line.includes(name)) return 1000 + name.length * 6
-  if (name.length < 4 || line.length < name.length - 1) return 0
+  if (name.length < 4 || tol < 1 || line.length > 200) return 0
   const pool = new Set(line)
   let common = 0
   for (const ch of new Set(name)) if (pool.has(ch)) common++
   if (common < name.length - tol) return 0
-  const w = name.length
-  for (let i = 0; i + w - 1 <= line.length; i++) {
-    for (const len of [w, w - 1, w + 1]) {
-      const seg = line.slice(i, i + len)
-      if (!seg) continue
-      if (lev(seg, name, tol) <= tol) return 700 + name.length * 4 - tol * 60
-    }
-  }
-  return 0
+  return lineDist(line, name) * name.length <= tol ? 700 : 0
 }
 
 // 当前装备可用的 MOD：给出每个卡可以落到的第一个空槽候选
@@ -71,40 +82,57 @@ function familyKey(k) {
   if (cn.length >= 2) return 'cn:' + cn
   return 'en:' + clean(row[1] || '').replace(VARIANT_EN, '')
 }
-// 同族里挑最可信的一张：先看是否直接命中，再看名字更长（更具体的版本），最后比分数
+// 同族里挑最可信的一张：先看是否原样命中，再看差距更小、名字更长（更具体的版本）
 function better(a, b) {
   if (a.exact !== b.exact) return a.exact
+  if (a.d !== b.d) return a.d < b.d
   const la = (items[a.k] && items[a.k][0] || '').length
   const lb = (items[b.k] && items[b.k][0] || '').length
-  if (la !== lb) return la > lb
-  return a.score > b.score
+  return la > lb
 }
 
-function matchMods(lines, b, extraTol = 0) {
-  const pool = candidates(b, extraTol)
+// 一行只认一张卡：原样包含优先；没原样命中时，要求整行只差一两个字，且明显比第二候选更像
+function matchMods(lines, b) {
+  const pool = candidates(b, 0).map(c => ({ ...c, chars: new Set(c.cn) }))
   const found = new Map()
   lines.forEach((raw, index) => {
     const L = clean(raw)
-    if (L.length < 2 || L.length > 120) return
-    // 一行里可能并排放着好几张卡，全部收下，别只取最高分那一张
+    // 卡名是一行一条；行太长说明混进了别的界面文字，直接跳过
+    if (L.length < 2 || L.length > 40) return
+    const chars = new Set(L)
+    const hits = []
     for (const c of pool) {
-      let score = hitIn(L, c.cn, c.tol)
-      if (!score && c.en.length >= 4) score = Math.max(0, hitIn(L, c.en, 1) - 150)
-      if (!score) continue
-      score -= Math.max(0, L.length - c.cn.length - 10) * 2
-      const prev = found.get(c.k)
-      if (prev) { if (score > prev.score) { prev.score = score; prev.index = index; prev.exact = score >= 1000 } }
-      else found.set(c.k, { k: c.k, score, index, exact: score >= 1000 })
+      const len = c.cn.length
+      if (Math.abs(L.length - len) > 6) continue
+      // 两三个字的短名容错空间太大，要求首字对得上、整行本身也不能比卡名长太多
+      if (len <= 3 && (!L.includes(c.cn[0]) || L.length > len + 2)) continue
+      let common = 0
+      for (const ch of c.chars) if (chars.has(ch)) common++
+      if (common < (len <= 3 ? len - 1 : Math.ceil(len * 0.6))) continue
+      // 两个字的卡名只认原样命中：容错一个字就有一半是错的，宁可漏也不能填错
+      const limit = len <= 2 ? 0 : len === 3 ? 0.34 : len <= 5 ? 0.25 : 0.2
+      const d = lineDist(L, c.cn)
+      if (d <= limit) hits.push({ k: c.k, cn: c.cn, d })
     }
+    if (!hits.length) return
+    hits.sort((a, b2) => a.d - b2.d || b2.cn.length - a.cn.length)
+    const best = hits[0]
+    // 短名没有同族/相似卡可混淆，四字以上要求明显胜出才收
+    if (best.d > 0 && best.cn.length > 3) {
+      const second = hits.find(h => h.k !== best.k)
+      if (second && second.d - best.d < 0.15) return
+    }
+    const prev = found.get(best.k)
+    if (!prev || best.d < prev.d) found.set(best.k, { k: best.k, index, d: best.d, exact: best.d === 0 })
   })
   const kept = new Map()
   for (const x of found.values()) {
-    if (x.score <= 300) continue
     const fam = familyKey(x.k)
     const prev = kept.get(fam)
     if (!prev || better(x, prev)) kept.set(fam, x)
   }
-  return [...kept.values()].sort((a, b2) => a.index - b2.index || b2.score - a.score)
+  window.__scanDebug = { pool: pool.length, lines: lines.length }
+  return [...kept.values()].sort((a, b2) => a.index - b2.index || a.d - b2.d)
 }
 
 function detectEquip(text) {
@@ -201,11 +229,26 @@ async function scan(file) {
     const { gray, bw } = await RivenOCR.prepare(file)
     const w = await RivenOCR.engine()
     status('正在识别… 0%')
-    const a = await w.recognize(gray)
-    const b = await w.recognize(bw)
+    // 两遍识别：整块排版能读出手并排的卡，稀疏模式能把每张卡名单独成行，两边的行合并起来再比对
+    const passes = []
+    for (const [img, psm] of [[gray, '6'], [gray, '11'], [bw, '11']]) {
+      await w.setParameters({ tessedit_pageseg_mode: psm, preserve_interword_spaces: '1' })
+      passes.push((await w.recognize(img)).data.text)
+    }
     status('正在比对卡名…')
-    const lines = [a.data.text, b.data.text].join('\n').split(/\n+/).map(s => s.trim()).filter(Boolean)
-    render(d, lines, bw.width)
+    // 每遍单独切行：游戏界面下半部分是整本 MOD 库，遇到「所有 / 搜寻 / 消耗量」就不再往下认
+    const seen = new Set(), collected = []
+    for (const text of passes) {
+      const raw = text.split(/[\n|]+/).map(s => s.trim()).filter(Boolean)
+      const cut = raw.findIndex(l => /所有|搜寻|消耗量/.test(l))
+      for (const s of (cut > 0 ? raw.slice(0, cut) : raw)) {
+        const k = clean(s)
+        if (!k || seen.has(k)) continue
+        seen.add(k)
+        collected.push(s)
+      }
+    }
+    render(d, collected, bw.width)
   } catch (err) {
     console.error(err)
     status('识别失败：' + ((err && (err.message || err.name || String(err))) || '未知错误') + '。可以直接手动选卡。')
@@ -221,21 +264,16 @@ function render(d, lines, imgW = 2600) {
   status('')
   if (!lines.length) { body.innerHTML = '<p class="ocr-tip">没有读到文字，换一张更清晰的整页截图试试。</p>'; return }
   const base = det || draft
-  // 游戏界面下半部分是整本 MOD 库，遇到「所有 / 搜寻 / 消耗量」就不再往下认
-  const cut = lines.findIndex(l => /所有|搜寻|消耗量/.test(l))
-  const scope = cut > 0 ? lines.slice(0, cut) : lines
-  // 小图（视频截图、压缩过的图）字更糊，放宽一点容错
-  const hits = matchMods(scope, base, 0)
+  const hits = matchMods(lines, base)
   if (!hits.length) {
     body.innerHTML = `<p class="ocr-tip">没认出手上的卡。${det ? '' : '如果截图来自另一件装备，请先在左侧切换装备再试。'}</p>
       <details><summary>识别原文</summary><pre>${esc(text)}</pre></details>`
     return
   }
   const rows = hits.map(h => `<label class="scan-row"><input type="checkbox" data-hit="${h.k}" checked>
-    <b>${esc(items[h.k][0])}</b><small>${esc(items[h.k][1] || '')}${h.exact ? '' : ' · 猜测'}</small></label>`).join('')
-  const exact = hits.filter(h => h.exact).length
+    <b>${esc(items[h.k][0])}</b><small>${esc(items[h.k][1] || '')}${h.exact ? '' : ' · 按字形核对'}</small></label>`).join('')
   body.innerHTML = `${det ? `<div class="scan-equip">识别到装备 <b>${esc(det.title)}</b>，将切换到这套装备再装卡</div>` : ''}
-    <small class="scan-sum">认到 ${hits.length} 个可能（${exact} 张直接命中，其余是模糊匹配，标「猜测」）；勾掉认错的再装入</small>
+    <small class="scan-sum">认到 ${hits.length} 张卡（每行只取最像的一张，Prime / 暗影 / 执刑官 / 镀层 与基础版只留一张）；核对后装入</small>
     <div class="scan-list">${rows}</div>
     <div class="ocr-actions"><button class="primary" data-scan-apply>装进卡槽</button><button class="soft" data-scan-all>全选</button><button class="soft" data-scan-none>清空勾选</button><button class="soft" data-scan-again>换一张</button></div>
     <details><summary>识别原文</summary><pre>${esc(text)}</pre></details>`
