@@ -57,6 +57,17 @@ function hitIn(line, name, tol) {
   return lineDist(line, name) * name.length <= tol ? 700 : 0
 }
 
+// 配卡库里每张卡被用到的次数：两三个字的短名看不清时，按使用频率挑最常用的那张
+const USAGE = new Map()
+try {
+  for (const b of builds) {
+    for (const k of [...(b.slots || []), b.support, b.special, ...(b.extra || [])]) {
+      if (k) USAGE.set(k, (USAGE.get(k) || 0) + 1)
+    }
+  }
+} catch {}
+const useOf = k => USAGE.get(k) || 0
+
 // 当前装备可用的 MOD：给出每个卡可以落到的第一个空槽候选
 function candidates(b, extraTol) {
   const list = []
@@ -67,8 +78,8 @@ function candidates(b, extraTol) {
     const row = items[k]
     if (!row || !row[0]) continue
     const cn = clean(row[0])
-    // 名字越长允许的错字越多；三字以内的短名只认精确命中，否则「活力」会被错认成一堆同族卡
-    list.push({ k, cn, en: clean(row[1] || ''), tol: (cn.length >= 8 ? 2 : cn.length >= 5 ? 1 : 0) + extraTol })
+    // 名字越长允许的错字越多；短名靠使用频率兜底
+    list.push({ k, cn, en: clean(row[1] || ''), use: useOf(k), tol: (cn.length >= 8 ? 2 : cn.length >= 5 ? 1 : 0) + extraTol })
   }
   return list
 }
@@ -104,18 +115,18 @@ function matchMods(lines, b) {
     for (const c of pool) {
       const len = c.cn.length
       if (Math.abs(L.length - len) > 6) continue
-      // 两三个字的短名容错空间太大，要求首字对得上、整行本身也不能比卡名长太多
-      if (len <= 3 && (!L.includes(c.cn[0]) || L.length > len + 2)) continue
+      // 两三个字的短名容错空间大，整行本身不能比卡名长太多，否则就是在别的文字里凑字
+      if (len <= 3 && L.length > len + 2) continue
       let common = 0
       for (const ch of c.chars) if (chars.has(ch)) common++
       if (common < (len <= 3 ? len - 1 : Math.ceil(len * 0.6))) continue
-      // 两个字的卡名只认原样命中：容错一个字就有一半是错的，宁可漏也不能填错
-      const limit = len <= 2 ? 0 : len === 3 ? 0.34 : len <= 5 ? 0.25 : 0.2
+      const limit = len <= 2 ? 0.5 : len === 3 ? 0.34 : len <= 5 ? 0.25 : 0.2
       const d = lineDist(L, c.cn)
-      if (d <= limit) hits.push({ k: c.k, cn: c.cn, d })
+      if (d <= limit) hits.push({ k: c.k, cn: c.cn, d, use: c.use })
     }
     if (!hits.length) return
-    hits.sort((a, b2) => a.d - b2.d || b2.cn.length - a.cn.length)
+    // 排序：先看有多像，再优先名字更具体的版本（Prime/暗影 等长名），最后看配卡库里用得多的
+    hits.sort((a, b2) => a.d - b2.d || b2.cn.length - a.cn.length || b2.use - a.use)
     const best = hits[0]
     // 短名没有同族/相似卡可混淆，四字以上要求明显胜出才收
     if (best.d > 0 && best.cn.length > 3) {
