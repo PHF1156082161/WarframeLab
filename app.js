@@ -563,9 +563,41 @@ if(location.protocol==='http:'&&!document.documentElement.dataset.desktop){
     if(!info||!info.pending)return false
     text.textContent=`有 ${info.pending} 个文件可增量更新，不用重下安装包`
     link.href='https://github.com/PHF1156082161/WarframeLab/releases/latest'
+    link.hidden=false
     if(now){now.hidden=false;now.disabled=false;now.textContent='立即更新'}
     bar.hidden=false
     return true
+  }
+  // 手动检查更新：页脚的按钮，点一下立刻问一次服务端
+  const checkNow=async()=>{
+    const btn=document.querySelector('[data-check-update]')
+    if(btn)btn.disabled=true
+    bar.hidden=false
+    if(now)now.hidden=true
+    link.hidden=true
+    text.textContent='正在检查更新…'
+    try{
+      const r=await fetch('/update/check',{cache:'no-store'})
+      const d=r.ok?await r.json():null
+      if(!d||!d.ok)throw Error(d&&d.error||'检查失败')
+      if(d.pending){showPatch(d);return}
+      text.textContent='已经是最新版本 v'+(d.current||d.version||ver)
+    }catch(e){
+      text.textContent='检查更新失败：'+(((e&&e.message)||'网络不可用'))+'，稍后再试或到 GitHub 下载完整版'
+      link.hidden=false
+      link.href='https://github.com/PHF1156082161/WarframeLab/releases/latest'
+    }finally{
+      if(btn)btn.disabled=false
+    }
+  }
+  const checkBtn=document.querySelector('[data-check-update]')
+  if(checkBtn)checkBtn.onclick=()=>{
+    if(desktop)return checkNow()
+    try{localStorage.removeItem('wfUpdateCheck')}catch{}
+    bar.hidden=false
+    text.textContent='正在检查新版本…'
+    link.hidden=true
+    releaseCheck()
   }
   if(now)now.onclick=async()=>{
     now.disabled=true;now.textContent='更新中…'

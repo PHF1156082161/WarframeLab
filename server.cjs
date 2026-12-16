@@ -33,27 +33,90 @@ const UPDATE_REPO = 'PHF1156082161/WarframeLab'
 // 分支改名后旧包仍能更新：按顺序试新分支名和旧分支名
 const UPDATE_REFS = (process.env.WF_UPDATE_REF || 'doubao,codex,v1.3-codex').split(',').map(s => s.trim()).filter(Boolean)
 const UPDATE_BASE = process.env.WF_UPDATE_BASE || ''
-const updateBases = () => UPDATE_BASE
-  ? [UPDATE_BASE.replace(/\/*$/, '/')]
-  : UPDATE_REFS.flatMap(ref => [`https://cdn.jsdelivr.net/gh/${UPDATE_REPO}@${ref}/`,
-      `https://raw.githubusercontent.com/${UPDATE_REPO}/${ref}/`,
-      `https://ghproxy.net/https://raw.githubusercontent.com/${UPDATE_REPO}/${ref}/`])
-const pullWeb = async rel => {
-  let last = null
-  for (const base of updateBases()) {
-    try {
-      const url = base + rel + (base.includes('jsdelivr') ? '?t=' + Date.now() : '')
-      const r = await fetch(url, {signal: AbortSignal.timeout(15000), headers: {'User-Agent': 'WarframeLab', 'Accept': '*/*'}})
-      if (!r.ok) throw Error('HTTP ' + r.status)
-      return Buffer.from(await r.arrayBuffer())
-    } catch (e) { last = e }
-  }
-  throw last || Error('unavailable')
+// 一个分支三个源；谁先把文件给出来就用谁，挂了再重新挑
+const refSources = ref => UPDATE_BASE
+  ? [{name: 'custom', ref, url: rel => UPDATE_BASE.replace(/\/*$/, '/') + rel}]
+  : [
+    {name: 'jsdelivr', ref, url: rel => `https://cdn.jsdelivr.net/gh/${UPDATE_REPO}@${ref}/${rel}${rel.includes('?') ? '&' : '?'}t=${Date.now()}`},
+    {name: 'ghproxy', ref, url: rel => `https://ghproxy.net/https://raw.githubusercontent.com/${UPDATE_REPO}/${ref}/${rel}`},
+    {name: 'raw', ref, url: rel => `https://raw.githubusercontent.com/${UPDATE_REPO}/${ref}/${rel}`}
+  ]
+const allSources = () => UPDATE_REFS.flatMap(refSources)
+const FETCH_HEADERS = {'User-Agent': 'WarframeLab', 'Accept': '*/*'}
+const fetchBuf = async (src, rel, ms = 9000) => {
+  const r = await fetch(src.url(rel), {signal: AbortSignal.timeout(ms), headers: FETCH_HEADERS})
+  if (!r.ok) throw Error('HTTP ' + r.status)
+  return Buffer.from(await r.arrayBuffer())
 }
-const readManifest = async () => {
-  const man = JSON.parse((await pullWeb('web.json')).toString('utf8'))
-  if (!man || typeof man.files !== 'object' || !man.files) throw Error('bad manifest')
-  return man
+// 清单来自哪个分支，后面的文件就只从这个分支下，避免不同分支的版本混着拼
+let activeRef = null
+let bestSource = null
+const raceSource = (list, rel, ms = 9000) => new Promise((resolve, reject) => {
+  let left = list.length, done = false
+  const fails = []
+  for (const src of list) {
+    fetchBuf(src, rel, ms).then(buf => {
+      if (done) return
+      done = true
+      bestSource = src
+      resolve(buf)
+    }).catch(e => {
+      fails.push(src.name + (e && e.name === 'TimeoutError' ? ' 超时' : ' ' + (e && e.message || e)))
+      if (--left === 0 && !done) { done = true; reject(Error(fails.join(' / '))) }
+    })
+  }
+  if (!list.length) reject(Error('没有可用的下载源'))
+})
+const pullWeb = async rel => {
+  const list = refSources(activeRef || UPDATE_REFS[0])
+  if (bestSource && list.includes(bestSource)) {
+    try { return await fetchBuf(bestSource, rel) } catch { bestSource = null }
+  }
+  return raceSource(list, rel)
+}
+// 清单：所有分支的所有源一起问，只认不比当前版本旧的（旧分支的缓存清单会被丢掉），
+// 谁先给出可用清单就用谁，之后文件固定从这个分支下
+const readManifest = () => new Promise((resolve, reject) => {
+  const cur = bundledVersion()
+  const list = allSources()
+  const got = [], fails = []
+  let left = list.length, done = false
+  const older = (a, b) => isNewer(b, a)
+  const finish = force => {
+    if (done) return
+    if (!got.length && !force) return
+    done = true
+    if (!got.length) return reject(Error(fails.join(' / ') || '所有下载源都不可用'))
+    const byVer = got.slice().sort((a, b2) => isNewer(a.man.version, b2.man.version) ? -1 : 1)
+    // 优先拿比当前新的清单；全都一样旧就拿最新的那份（等于没更新）
+    const pick = byVer.find(g => isNewer(g.man.version, cur)) || byVer[0]
+    activeRef = pick.src.ref
+    bestSource = pick.src
+    resolve(pick.man)
+  }
+  if (!list.length) return reject(Error('没有可用的下载源'))
+  for (const src of list) {
+    fetchBuf(src, 'web.json', 9000).then(buf => {
+      if (done) return
+      let man = null
+      try { man = JSON.parse(buf.toString('utf8')) } catch {}
+      if (!man || typeof man.files !== 'object' || !man.files) { fails.push(src.name + ' 清单损坏'); return }
+      got.push({src, man})
+      // 拿到不旧于当前的清单就够了（等于当前＝已是最新，也比当前新＝有更新）
+      if (!isNewer(cur, man.version)) finish(true)
+    }).catch(e => {
+      fails.push(src.name + ' ' + (e && e.name === 'TimeoutError' ? '超时' : (e && e.message || e)))
+    }).finally(() => { if (--left === 0) finish(true) })
+  }
+})
+// 包内自带的版本（asar 里的 version.js）：远端比它旧就不提示更新，免得把新版降回旧版
+const bundledVersion = () => {
+  try { return (fs.readFileSync(path.join(__dirname, 'version.js'), 'utf8').match(/'([\d.]+)'/) || [, ''])[1] } catch { return '' }
+}
+const isNewer = (a, b) => {
+  const x = verParts(a), y = verParts(b)
+  for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0) }
+  return false
 }
 const pendingFiles = man => Object.keys(man.files).filter(rel => {
   if (!WEB_FILE.test(rel)) return false
@@ -62,15 +125,23 @@ const pendingFiles = man => Object.keys(man.files).filter(rel => {
 const applyManifest = async man => {
   const rels = pendingFiles(man), files = [], missing = []
   let bytes = 0
-  for (const rel of rels) {
+  // 几个文件同时下，别一个接一个等
+  const queue = rels.slice()
+  const one = async rel => {
     const body = await pullWeb(rel)
-    if (sha1(body) !== man.files[rel]) { missing.push(rel); continue }
+    if (sha1(body) !== man.files[rel]) throw Error('checksum ' + rel)
     const dest = path.join(webRoot, rel)
     fs.mkdirSync(path.dirname(dest), {recursive: true})
     fs.writeFileSync(dest + '.tmp', body)
     fs.renameSync(dest + '.tmp', dest)
     files.push(rel)
     bytes += body.length
+  }
+  const worker = async () => { while (queue.length) { try { await one(queue.shift()) } catch { } } }
+  await Promise.all(Array.from({length: Math.min(5, rels.length)}, worker))
+  // 第一轮没下来的再补一次，多半是刚才那个源抖了
+  for (const rel of rels.filter(r => !files.includes(r))) {
+    try { await one(rel) } catch { missing.push(rel) }
   }
   if (files.length) fs.writeFileSync(path.join(webRoot, '.patch.json'), JSON.stringify({version: man.version || '', at: new Date().toISOString(), files}))
   return {files, bytes, missing}
@@ -183,9 +254,11 @@ const server = http.createServer(async (req,res)=>{
     try{
       const man=await readManifest()
       if(upd[1]==='check'){
-        const pending=pendingFiles(man)
-        return send(200,JSON.stringify({ok:true,version:man.version||'',pending:pending.length,files:pending.slice(0,60)}),'application/json')
+        const cur=bundledVersion()
+        const pending=isNewer(man.version,cur)?pendingFiles(man):[]
+        return send(200,JSON.stringify({ok:true,version:man.version||'',current:cur,pending:pending.length,files:pending.slice(0,60)}),'application/json')
       }
+      if(!isNewer(man.version,bundledVersion()))return send(200,JSON.stringify({ok:true,version:man.version||'',current:bundledVersion(),count:0,bytes:0,files:[],missing:[],upToDate:true}),'application/json')
       const out=await applyManifest(man)
       return send(200,JSON.stringify({ok:true,version:man.version||'',count:out.files.length,bytes:out.bytes,files:out.files,missing:out.missing}),'application/json')
     }catch(e){
