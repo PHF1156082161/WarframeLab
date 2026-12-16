@@ -34,8 +34,10 @@ async function engine() {
   if(!local)await inject(CDN.js)
   if (!window.Tesseract) throw new Error('引擎加载失败')
   O.local = local
+  // 引擎在 blob: 里的 worker 中运行，相对路径会被当成非法地址，这里统一换成绝对地址
+  const abs = u => { try { return new URL(u, document.baseURI).href } catch { return u } }
   const cfg = local
-    ? { workerPath: 'assets/tesseract/worker.min.js', corePath: 'assets/tesseract/core', langPath: 'assets/tesseract/lang', gzip: false }
+    ? { workerPath: abs('assets/tesseract/worker.min.js'), corePath: abs('assets/tesseract/core'), langPath: abs('assets/tesseract/lang'), gzip: false }
     : { workerPath: CDN.worker, corePath: CDN.core, langPath: CDN.lang, gzip: false }
   let timer
   try {

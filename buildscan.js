@@ -185,7 +185,7 @@ async function scan(file) {
     render(d, lines, bw.width)
   } catch (err) {
     console.error(err)
-    status('识别失败：' + (err && err.message ? err.message : '未知错误') + '。可以直接手动选卡。')
+    status('识别失败：' + ((err && (err.message || err.name || String(err))) || '未知错误') + '。可以直接手动选卡。')
   } finally {
     S.busy = false
   }
