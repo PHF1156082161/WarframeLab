@@ -451,8 +451,16 @@ function rivenPanel(){
   }
 }
 async function marketPanel(){
-  const version=++orderVersion,k=market,[title,en,max]=items[k]
+  const version=++orderVersion,k=market,[title,en,max]=items[k],m=modDB[k]
+  const wikiCn='https://warframe.huijiwiki.com/wiki/'+encodeURIComponent(String(en).replaceAll(' ','_'))
+  const wikiEn='https://wiki.warframe.com/w/'+encodeURIComponent(String(en).replaceAll(' ','_'))
+  // MOD 才挂卡面与词条信息，装备照旧
+  const art=m&&cardImage(k)&&!noWikiArt.has(k)?`<img alt="${esc(title)}" src="${cardImage(k)}"${cardFallback(k)}>`:''
+  const modInfo=m?`<p class="moddesc">${esc(m.desc||'暂无词条说明')}</p>
+    <div class="meta">${esc(compat[m.kind]||m.kind)}${m.p?` · ${polarities[m.p]} 极性 · ${m.cost<0?'提供':'消耗'} ${Math.abs(m.cost)} 容量`:''}${max?` · 最高 ${max} 级`:''}</div>`:''
   $('#panel').innerHTML=`<section class="box">${marketReturn?`<button class="soft backPlan" data-returnplan>← 返回配卡 · ${esc((marketReturn.shown||builds[marketReturn.index]).title)}</button>`:``}<div class="between"><div><small>${esc(en)}</small><h2>${esc(title)}</h2></div>${link('https://warframe.market/items/'+k,'前往 Warframe.market')}</div>
+  <div class="face markethead">${art}<div class="marketbody">${modInfo}
+    <div class="faceActions">${link(wikiCn,m?'中文维基 · 获取方式':'中文维基')}${link(wikiEn,m?'英文维基 · Dropped by':'英文维基')}${m?link('https://www.warframe.com/droptables','官方掉落表'):''}</div></div></div>
   <div class="between controls"><b>PC · 在线挂单</b>${max?`<label>等级 <select id="marketRank"><option value="">全部</option>${Array.from({length:max+1},(_,j)=>`<option value="${j}" ${String(j)===modRank?'selected':''}>${j} 级</option>`).join('')}</select></label>`:''}<button class="soft" data-refresh>刷新挂单</button></div><div id="orders"></div></section>`
   if(max)$('#marketRank').onchange=e=>{modRank=e.target.value;marketPanel()}
   const area=$('#orders')

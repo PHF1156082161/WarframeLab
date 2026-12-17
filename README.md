@@ -6,11 +6,11 @@ Warframe build / riven / market companion for the global server. Zero-dependency
 
 [![Release](https://img.shields.io/github/v/release/PHF1156082161/WarframeLab)](https://github.com/PHF1156082161/WarframeLab/releases/latest)
 
-**v1.35 · Windows 桌面版**
+**v1.36 · Windows 桌面版**
 
 桌面版（不需要 Node.js，不弹浏览器）：
 
-- [WarframeLab-v1.35.0-setup.exe](https://github.com/PHF1156082161/WarframeLab/releases/download/v1.35/WarframeLab-v1.35.0-setup.exe) 安装版，带开始菜单与桌面快捷方式，可正常卸载。此版起只发安装包，不再提供免安装单文件。之后只改界面和数据的小更新会走增量通道（页脚「检查更新」→「立即更新」），只下变动的那几个文件，不用重下安装包。
+- [WarframeLab-v1.36.0-setup.exe](https://github.com/PHF1156082161/WarframeLab/releases/download/v1.36/WarframeLab-v1.36.0-setup.exe) 安装版，带开始菜单与桌面快捷方式，可正常卸载。此版起只发安装包，不再提供免安装单文件。之后只改界面和数据的小更新会走增量通道（页脚「检查更新」→「立即更新」），只下变动的那几个文件，不用重下安装包。
 
 浏览器版（需要 Node.js 18 以上）：
 
@@ -52,7 +52,7 @@ exe 双击即用；zip 版解压后双击 `启动工具.vbs`，默认浏览器�
 
 exe 版（推荐）：
 
-1. 下载 `WarframeLab-v1.35.0-setup.exe`（安装版）。
+1. 下载 `WarframeLab-v1.36.0-setup.exe`（安装版）。
 2. 双击运行，应用会在自己的窗口里打开页面，不再弹浏览器。
 3. 关掉窗口就退出，没有常驻后台服务。
 
@@ -65,6 +65,12 @@ vbs/zip 版：
 发布包里只有 `启动工具.vbs` 和兜底用的 `停止工具.vbs`（一般用不到）。
 
 ## 版本更新
+
+### v1.36
+
+- 交易市场页显示 MOD 卡面：查价时能直接看到卡面和满级效果说明、极性、容量、最高等级，点卡面可放大。
+- 卡面下方加了词条入口：中文维基（获取方式）、英文维基（Dropped by）、官方掉落表，查掉落不用再自己翻。
+- 装备类条目照旧显示，只多两个维基链接。
 
 ### v1.35
 

@@ -443,3 +443,11 @@ html[data-edition="lite"] .hero{background:linear-gradient(105deg,#101d2c,#16253
 #update a:hover{color:#90f5e6}
 #updateClose{width:22px;height:22px;border-radius:5px;color:#8fa0b2;font-size:16px;line-height:1}
 #updateClose:hover{color:var(--accent);background:#ffffff0d}
+/* 交易市场：MOD 卡面与词条链接 */
+.face.markethead{min-height:0;margin:14px 0 0;padding:14px 18px;gap:18px;align-items:flex-start}
+.face.markethead>img{width:170px;height:248px}
+.marketbody{min-width:0;flex:1}
+.markethead .moddesc{margin:2px 0 0;font-size:15px;line-height:1.65;color:#e8f0f7}
+.markethead .meta{margin-top:8px;font-size:12px;color:#8fa2b4}
+.markethead .faceActions{margin-top:10px;gap:18px;font-size:13px}
+@media(max-width:700px){.face.markethead>img{width:120px;height:176px}.markethead .moddesc{font-size:13px}}
