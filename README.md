@@ -6,7 +6,7 @@ Warframe build / riven / market companion for the global server. Zero-dependency
 
 [![Release](https://img.shields.io/github/v/release/PHF1156082161/WarframeLab)](https://github.com/PHF1156082161/WarframeLab/releases/latest)
 
-**v1.36 · Windows 桌面版**
+**v1.37 · Windows 桌面版**
 
 桌面版（不需要 Node.js，不弹浏览器）：
 
@@ -65,6 +65,12 @@ vbs/zip 版：
 发布包里只有 `启动工具.vbs` 和兜底用的 `停止工具.vbs`（一般用不到）。
 
 ## 版本更新
+
+### v1.37
+
+- 内置浏览器分页：点中文维基、英文维基、Warframe.market、官方掉落表这些站外链接，直接在应用里开分页看，不再弹出系统浏览器。顶部有标签条，可以同时开几个、互相切换、单独关掉，带后退 / 前进 / 刷新 / 地址栏 / 「在浏览器打开」。
+- 关掉分页就把网页进程整个销毁；不点链接时这块功能完全不运行，不占内存也不占端口，保持轻量后台工具的样子。
+- 站内链接（127.0.0.1）照旧原地跳转，只有 http(s) 外链进内置分页。
 
 ### v1.36
 

@@ -34,11 +34,18 @@ function open(port){
     backgroundColor:'#090e14',
     title:'星际工坊 · Warframe 配卡与紫卡查询',
     autoHideMenuBar:true,
-    webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false}
+    webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,spellcheck:false,webviewTag:true}
   })
   Menu.setApplicationMenu(null)
   win.loadURL('http://127.0.0.1:'+port+'/')
-  // 站外链接交给系统浏览器，不在应用里开新窗口
+  // 内置浏览器分页：<webview> 只允许 http(s)，不给它 node 能力；里面点新链接就地打开，不弹新窗口
+  win.webContents.on('will-attach-webview',(e,prefs)=>{
+    delete prefs.preload
+    prefs.nodeIntegration=false
+    prefs.contextIsolation=true
+    prefs.sandbox=true
+  })
+  // 站外链接：优先由页面里的内置浏览器分页接管；没接管时仍旧交给系统浏览器
   win.webContents.setWindowOpenHandler(({url})=>{
     if(/^https?:/i.test(url))shell.openExternal(url)
     return {action:'deny'}
@@ -50,6 +57,14 @@ function open(port){
   // 页面里的 Ctrl+F5 之类刷新保留，开发者工具只在调试时需要
   if(process.env.WF_DEV)win.webContents.openDevTools({mode:'detach'})
 }
+// 内置分页里的网页再点链接：就地打开，不弹新窗口、也不甩给系统浏览器
+app.on('web-contents-created',(e,wc)=>{
+  if(wc.getType()!=='webview')return
+  wc.setWindowOpenHandler(({url})=>{
+    if(/^https?:/i.test(url))wc.loadURL(url)
+    return {action:'deny'}
+  })
+})
 
 if(!app.requestSingleInstanceLock()){
   app.quit()

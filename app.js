@@ -652,4 +652,99 @@ if(location.protocol==='http:'&&!document.documentElement.dataset.desktop){
   if(desktop)fetch('/update/check',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(!showPatch(d))releaseCheck()}).catch(releaseCheck)
   else releaseCheck()
 })()
+// 内置浏览器：点站外链接（Wiki、Warframe.market 等）在应用内开分页，不用另开浏览器；
+// 分页关掉就把 webview 整个人去掉，不点链接时这块功能完全不运行
+;(function(){
+  if(document.documentElement.dataset.desktop!=='1')return
+  const tabs=[]
+  let active=null,root=null,views=null,tabbar=null,urlbox=null
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+  function build(){
+    if(root)return
+    root=document.createElement('div')
+    root.id='wb'
+    root.hidden=true
+    root.innerHTML=`<div class="wbbar"><div class="wbtabs"></div><div class="wbacts"><button data-wb="back" title="后退">←</button><button data-wb="fwd" title="前进">→</button><button data-wb="reload" title="刷新">⟳</button><span class="wburl"></span><button class="soft" data-wb="ext">在浏览器打开</button><button data-wb="close" title="关闭分页">×</button></div></div><div class="wbviews"></div>`
+    document.body.append(root)
+    views=root.querySelector('.wbviews');tabbar=root.querySelector('.wbtabs');urlbox=root.querySelector('.wburl')
+    root.addEventListener('click',e=>{
+      const b=e.target.closest('[data-wb]')
+      if(!b)return
+      const v=active&&active.view,act=b.dataset.wb
+      if(act==='back'){v&&v.canGoBack()&&v.goBack()}
+      else if(act==='fwd'){v&&v.canGoForward()&&v.goForward()}
+      else if(act==='reload'){v&&v.reload()}
+      else if(act==='ext'){v&&window.open(v.getURL(),'_blank')}
+      else if(act==='close')closeTab(active)
+    })
+  }
+  function paint(){
+    if(!root)return
+    tabbar.innerHTML=tabs.map((t,i)=>`<button class="wbtab ${t===active?'on':''}" data-i="${i}" title="${esc(t.url)}"><span>${esc(t.title||t.url)}</span><i data-x="${i}">×</i></button>`).join('')
+    tabbar.querySelectorAll('.wbtab').forEach(b=>{
+      b.onclick=e=>{
+        if(e.target.dataset.x!=null){closeTab(tabs[+e.target.dataset.x]);return}
+        pick(tabs[+b.dataset.i])
+      }
+    })
+    if(active){urlbox.textContent=active.url||'';urlbox.title=active.url||''}
+    root.hidden=tabs.length===0
+  }
+  function pick(t){
+    active=t
+    for(const x of tabs)x.view.style.display=x===t?'flex':'none'
+    paint()
+  }
+  function openTab(url){
+    if(!/^https?:/i.test(url))return
+    build()
+    const same=tabs.find(t=>t.url===url)
+    if(same)return pick(same)
+    const view=document.createElement('webview')
+    view.className='wbview'
+    view.setAttribute('partition','persist:wfweb')
+    views.append(view)
+    // 外壳没开 webviewTag 时这个元素不会被升级，退回系统浏览器
+    if(typeof view.getWebContentsId!=='function'){
+      view.remove()
+      paint()
+      window.open(url,'_blank')
+      return
+    }
+    view.setAttribute('src',url)
+    const tab={view,url,title:''}
+    const setUrl=u=>{tab.url=u;if(tab===active)paint()}
+    view.addEventListener('page-title-updated',e=>{tab.title=e.title;paint()})
+    view.addEventListener('did-navigate',e=>setUrl(e.url))
+    view.addEventListener('did-navigate-in-page',e=>setUrl(e.url))
+    view.addEventListener('did-fail-load',e=>{if(e.errorCode!==-3){tab.title='打不开页面';paint()}})
+    tabs.push(tab)
+    pick(tab)
+  }
+  function closeTab(t){
+    if(!t)return
+    const i=tabs.indexOf(t)
+    if(i<0)return
+    tabs.splice(i,1)
+    t.view.remove()
+    active=tabs[Math.min(i,tabs.length-1)]||null
+    if(active)for(const x of tabs)x.view.style.display=x===active?'flex':'none'
+    paint()
+  }
+  // 站内链接（127.0.0.1）照旧走页面跳转，其余 http(s) 一律进内置分页
+  document.addEventListener('click',e=>{
+    if(e.defaultPrevented||e.button!==0)return
+    const a=e.target.closest('a[href]')
+    if(!a)return
+    const href=a.href
+    if(!/^https?:/i.test(href))return
+    if(href.startsWith(location.origin+'/')||href===location.origin||href===location.origin+'/')return
+    e.preventDefault()
+    e.stopPropagation()
+    openTab(href)
+  },true)
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&root&&!root.hidden&&active){e.preventDefault();e.stopPropagation();closeTab(active)}
+  },true)
+})()
 
